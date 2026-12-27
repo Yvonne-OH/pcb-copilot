@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0",
+  "id": "pcb-wish-loop",
+  "name": "PCB Copilot · 9-Stage Closed-Loop Hardware Workflow",
+  "description": "面向嘉立创 EDA Pro CLI（lceda-pro）的 AI 全流程硬件设计与自动化验证工作流，覆盖自然语言需求解析、备份、约束建模、原理图同步、布局、圆弧布线、DRC/Gerber/丝印多维核验、3D 装配与 HOLD 评审交付。",
+  "eda_runtime": {
+    "cli": "lceda-pro",
+    "verified_version": "4.1.140.8cc86230",
+    "project_format": ".eprj3"
+  },
+  "stages": [
+    {
+      "id": "S0",
+      "name": "需求解析与边界锁定",
+      "phase": "Plan",
+      "inputs": ["natural_language_wish", "handoff_md", "current_version"],
+      "outputs": ["change_spec", "frozen_constraints", "readonly_or_write_flag"],
+      "gates": ["明确允许移动器件清单", "明确禁止修改边界", "明确不含未授权下单/发布"],
+      "next": ["S1"]
+    },
+    {
+      "id": "S1",
+      "name": "基线盘点与安全备份",
+      "phase": "Guard",
+      "tools": ["lceda-pro doctor", "lceda-pro session list", "lceda_session_guard.py"],
+      "inputs": ["project_dir", "change_spec"],
+      "outputs": ["timestamped_backup", "sha256_manifest", "baseline_snapshot"],
+      "gates": ["不抢占用户窗口", "备份文件数与 SHA-256 校验通过", "在隔离副本上打开"],
+      "next": ["S2"],
+      "on_fail": ["ABORT_NO_MUTATION"]
+    },
+    {
+      "id": "S2",
+      "name": "约束与方案建模",
+      "phase": "Plan",
+      "inputs": ["baseline_snapshot", "datasheets", "mechanical_envelope"],
+      "outputs": ["si_constraint_table", "placement_plan", "clearance_budget"],
+      "gates": ["孔位/板框/天线窗无硬冲突", "器件与插头包络余量有明确假设口径"],
+      "next": ["S3"],
+      "on_fail": ["HOLD_CONFLICT_REPORT"]
+    },
+    {
+      "id": "S3",
+      "name": "原理图与库件同步",
+      "phase": "Build",
+      "tools": ["lceda-pro format validate", "sch_Document.waitForAllDocsConsistent"],
+      "inputs": ["placement_plan", "esch2_sources"],
+      "outputs": ["validated_sch", "pin_net_baseline"],
+      "gates": ["format validate 无错误/警告", "TEXT 等必填字段完整", "逐脚网表已快照"],
+      "next": ["S4"],
+      "on_fail": ["S3"]
+    },
+    {
+      "id": "S4",
+      "name": "布局与器件调整",
+      "phase": "Build",
+      "tools": ["pcb_PrimitiveComponent.modify", "pcb_PrimitiveComponent.get"],
+      "inputs": ["validated_sch", "placement_plan"],
+      "outputs": ["updated_placement", "rotation_diff_log"],
+      "gates": ["每次 modify 后重新 get() 回读校验", "极性件旋转同步标记 PickAndPlace 复核"],
+      "next": ["S5"],
+      "on_fail": ["S2"]
+    },
+    {
+      "id": "S5",
+      "name": "布线、圆弧与铺铜",
+      "phase": "Build",
+      "tools": ["PCB_PrimitiveArc.create", "pcb_PrimitivePour.rebuildAllCopperRegions", "pcb_Document.save"],
+      "inputs": ["updated_placement", "si_constraint_table"],
+      "outputs": ["routed_pcb", "saved_epcb2"],
+      "gates": ["逐网核验 L1/L15/L16/L2 防层互换", "圆弧满足 t=R*tan(theta/2) 退距约束", "保存前完成全板重铺铜并核对磁盘哈希"],
+      "next": ["S6"],
+      "on_fail": ["S4"]
+    },
+    {
+      "id": "S6",
+      "name": "多维自动核验与修复回环",
+      "phase": "Verify",
+      "tools": ["PCB_Drc.check", "gerber_continuity_summary.py", "arc_audit", "silk_clearance_audit"],
+      "inputs": ["saved_epcb2", "reopened_session", "exported_gerber"],
+      "outputs": ["drc_report", "cam_audit_json", "silk_clearance_json", "length_diff_csv"],
+      "gates": ["SCH↔PCB 逐脚差异 = 0", "跨板触点映射 100% 同网", "原生 DRC = 0 且飞线 = 0", "Gerber 实铜开/短/漏 = 0", "丝印压阻焊开窗 = 0"],
+      "next": ["S7"],
+      "on_fail": ["S4", "S5"],
+      "max_repair_iterations": 5
+    },
+    {
+      "id": "S7",
+      "name": "3D 装配与离线交付导出",
+      "phase": "Deliver",
+      "tools": ["step_export", "assembly_collision", "interface_tool_space", "html_overview_builder"],
+      "inputs": ["verified_gerber", "bom_csv", "step_models"],
+      "outputs": ["single_and_assembly_step", "gerber_zip", "pick_and_place_csv", "compare_images", "offline_html"],
+      "gates": ["跨组布尔求交无新增干涉", "插拔包络检查通过", "BOM 与贴片坐标同步本版", "同尺度改前/改后对比图齐备"],
+      "next": ["S8"],
+      "on_fail": ["S4"]
+    },
+    {
+      "id": "S8",
+      "name": "归档、关会话与 HOLD 评审",
+      "phase": "Release",
+      "tools": ["shasum -a 256", "lceda-pro session close --destroy", "lceda-pro session list"],
+      "inputs": ["offline_html", "cam_audit_json", "assembly_collision_json"],
+      "outputs": ["SHA256SUMS", "hold_review_report", "git_commit"],
+      "gates": ["全部本次创建的 EDA 会话已销毁且列表清空", "SHA256SUMS 全量复核通过", "报告明确区分已验证/估算/退步/HOLD 项"],
+      "next": []
+    }
+  ],
+  "exit_states": [
+    "ABORT_NO_MUTATION",
+    "HOLD_CONFLICT_REPORT",
+    "HOLD_DIGITAL_VERIFIED_PENDING_PHYSICAL"
+  ]
+}

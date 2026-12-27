@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PCB Copilot · 一键式许愿项目 | 嘉立创 EDA AI 闭环工作台</title>
+  <meta name="description" content="面向嘉立创 EDA Pro CLI 的 AI 全流程硬件设计 Skill 与 9 阶段闭环 Workflow，联动 Lab2350（RP2350B-MINI-A 三板四层测量仪器）完成 V3→V4.3.9 实证。" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+            <circle cx="9" cy="9" r="1.4" fill="currentColor" />
+            <circle cx="15" cy="15" r="1.4" fill="currentColor" />
+            <path d="M9 9h4a2 2 0 0 1 2 2v4" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">PCB Copilot</span>
+          <span class="brand-sub">一键式许愿 · Lab2350 联动</span>
+        </div>
+      </div>
+
+      <nav class="segmented" aria-label="主导航">
+        <button class="seg-btn active" data-view="overview">总览</button>
+        <button class="seg-btn" data-view="workflow">工作流</button>
+        <button class="seg-btn" data-view="progress">演进进度</button>
+        <button class="seg-btn" data-view="experience">经验库</button>
+        <button class="seg-btn" data-view="skill">技能包</button>
+        <button class="seg-btn" data-view="submission">申报书</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="themeToggle" type="button">☀︎ 浅色</button>
+        <a class="pill-link" href="https://github.com/Yvonne-OH/Lab2350" target="_blank" rel="noreferrer">Lab2350 ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ==================== VIEW 1: OVERVIEW ==================== -->
+    <section id="view-overview" class="view active">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="badge-row">
+            <span class="badge blue"><span class="led blue"></span>lceda-pro V4.1.140</span>
+            <span class="badge green"><span class="led green"></span>9-Stage Closed Loop</span>
+            <span class="badge indigo">Lab2350 V4.3.9</span>
+            <span class="badge amber"><span class="led amber"></span>Physical HOLD</span>
+          </div>
+          <h1>把一句硬件许愿，<br />变成<span>可验证的真实 PCB。</span></h1>
+          <p class="hero-lead">
+            <strong>PCB Copilot</strong> 是一套面向嘉立创 EDA 专业版 CLI 的 AI Agent Skill 与 9 阶段闭环 Workflow：改前 SHA-256 备份、原子移件强制回读、原生圆弧、DRC + 四层 Gerber 实铜 + 丝印 + 3D STEP 多维核验。全部经验沉淀自 <strong>Lab2350（RP2350B-MINI-A 三板四层测量仪器）</strong> V3→V4.3.9 共 11 轮真实迭代。
+          </p>
+          <div class="hero-cta">
+            <button class="btn primary" id="heroPlayWf" type="button">▶ 播放 Workflow 闭环演示</button>
+            <button class="btn" id="heroCopySub" type="button">复制参赛申报书</button>
+            <a class="btn" href="https://github.com/Yvonne-OH/pcb-copilot" target="_blank" rel="noreferrer">GitHub 仓库 ↗</a>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-visual-head">
+            <span class="mono">Lab2350 · V4.3.8 → V4.3.9 实导对照</span>
+            <span class="badge green" style="padding:2px 8px;font-size:0.68rem;">DRC 0 · 飞线 0</span>
+          </div>
+          <div class="hero-img-frame" data-lightbox="../assets/lab2350/mcx-led-compare.png" data-cap="Lab2350 V4.3.8 → V4.3.9 外露灯位、器件及 MCX 丝印同视角对照（点击放大）">
+            <img src="../assets/lab2350/mcx-led-compare.png" alt="Lab2350 V4.3.8 vs V4.3.9 改前改后对照" />
+          </div>
+          <div class="hero-visual-foot">
+            <div class="mini-stat"><div class="k">MCX 中心距</div><div class="v mono">7.92 mm</div></div>
+            <div class="mini-stat"><div class="k">LED 等距对齐</div><div class="v mono">4.74 mm</div></div>
+            <div class="mini-stat"><div class="k">阻焊开窗间距</div><div class="v mono" style="color:var(--green);">+0.578 mm</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="section-head">
+        <div>
+          <h2>一键许愿 · 真实改板模拟器</h2>
+          <p>点击任意一条我们在 Lab2350 上真实执行过的自然语言指令，查看自动激活的阶段、实测数据变化与 HOLD 提示。</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="wish-tabs" id="wishTabs"></div>
+        <div class="wish-body" id="wishBody"></div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>独立参赛项目 × Lab2350 全栈联动架构</h2>
+          <p>将可复用的 AI 硬件工作流仓库（<code>pcb-copilot</code>）与真实全栈硬件载体（<code>Lab2350</code>）清晰解耦又深度打通。</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="bridge">
+          <div class="bridge-node">
+            <div class="label">AI Workflow Repo</div>
+            <h3>Yvonne-OH/pcb-copilot</h3>
+            <p>沉淀 <code>pcb-copilot-lceda</code> Agent Skill、9 阶段 DAG Workflow、安全备份守卫、Gerber 门禁汇总与参赛展示前端。</p>
+          </div>
+          <div class="bridge-arrow">⇄</div>
+          <div class="bridge-node" style="border-color:rgba(10,132,255,0.35);background:var(--blue-soft);">
+            <div class="label" style="color:var(--blue);">Execution Bridge</div>
+            <h3>lceda-pro CLI V4.1.140</h3>
+            <p>隔离副本打开 <code>.eprj3</code>，调用 <code>format validate</code>、<code>modify/get</code>、<code>PCB_PrimitiveArc</code>、重铺铜与 DRC 分组树。</p>
+          </div>
+          <div class="bridge-arrow">⇄</div>
+          <div class="bridge-node">
+            <div class="label">Real Hardware Carrier</div>
+            <h3>Yvonne-OH/Lab2350</h3>
+            <p>RP2350B + ESP32-C5 三板四层测量仪器（示波器/AWG/LA/2.4G 频谱），打通硬件 V4.3.9、固件与 WebUSB 上位机。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>Lab2350 V4.3.9 实导图集</h2>
+          <p>全部为真实导出的 Gerber 渲染、STEP 装配模型与同尺度前后对照图（点击任意图片放大）。</p>
+        </div>
+        <a class="btn sm" href="https://github.com/Yvonne-OH/Lab2350/tree/main/docs/hardware/RP2350B-MINI-A/V4.3.9" target="_blank" rel="noreferrer">查看 V4.3.9 完整工程 ↗</a>
+      </div>
+      <div class="gallery" id="galleryGrid"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: WORKFLOW ==================== -->
+    <section id="view-workflow" class="view">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2>9 阶段闭环 Workflow · 交互式回放</h2>
+          <p>覆盖从自然语言需求解析、安全备份到 DRC/Gerber 修复回环与 HOLD 评审交付的完整执行链路。</p>
+        </div>
+        <div class="wf-controls">
+          <button class="btn primary sm" id="simPlay" type="button">▶ 播放闭环演示</button>
+          <button class="btn sm" id="simStep" type="button">单步 ›</button>
+          <button class="btn sm" id="simReset" type="button">重置</button>
+        </div>
+      </div>
+
+      <div class="wf-progress-wrap">
+        <div class="prog-card">
+          <div class="prog-head"><span>数字工程验证进度（S0–S8 闭环）</span><strong class="mono" id="simStageText">S6 / S8 (78%)</strong></div>
+          <div class="prog-track"><div class="prog-fill blue" id="simProgFill" style="width:78%;"></div></div>
+        </div>
+        <div class="prog-card">
+          <div class="prog-head"><span>实物放行门禁（HOLD · 待打样实测）</span><strong class="mono" style="color:var(--amber);">0 / 5 项待验证</strong></div>
+          <div class="prog-track"><div class="prog-fill amber" style="width:20%;"></div></div>
+        </div>
+      </div>
+
+      <div class="wf-svg-wrap">
+        <svg id="wfSvg" viewBox="-16 0 1062 248" aria-label="PCB Copilot 9 阶段闭环工作流"></svg>
+      </div>
+
+      <div class="wf-detail-grid">
+        <div class="panel" id="stageInspector"></div>
+        <div class="terminal">
+          <div class="terminal-head">
+            <div class="dots"><span></span><span></span><span></span></div>
+            <span class="mono">lceda-pro · execution trace (Lab2350 V4.3.9)</span>
+          </div>
+          <div class="terminal-body" id="termBody"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: PROGRESS ==================== -->
+    <section id="view-progress" class="view">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2>Lab2350 真实演进进度（V3 → V4.3.9）</h2>
+          <p>11 轮迭代全记录。点击任意版本胶囊查看改动摘要，所有数值均来自实际导出的 CSV / JSON 核验报告。</p>
+        </div>
+      </div>
+
+      <div class="timeline-strip" id="timelineStrip"></div>
+      <div class="panel" id="timelineDetail" style="margin-bottom:18px;"></div>
+
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1rem;">原生 DRC 归零轨迹</h3>
+          <div class="chart-box" id="drcChart"></div>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1rem;">总线几何极差对比（V3 → V4，mm）</h3>
+          <div id="lengthBars"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1rem;">底板四层实铜最小间距（V4.3.9 Bottom_IO，mm）</h3>
+          <div id="layerGapBars"></div>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1rem;">单套 BOM 成本三方案（58 行 / 166 件）</h3>
+          <div id="bomBars"></div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>诚实的验证边界看板</h2>
+          <p>严格区分“已数字验证”、“模型估算”与“实物 HOLD 项”，杜绝把零飞线等同于可量产。</p>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="panel matrix-card">
+          <h3><span class="led green"></span>已数字验证（通过）</h3>
+          <ul id="matPassed"></ul>
+        </div>
+        <div class="panel matrix-card">
+          <h3><span class="led amber"></span>模型假设与估算</h3>
+          <ul id="matEst"></ul>
+        </div>
+        <div class="panel matrix-card">
+          <h3><span class="led red"></span>实物 HOLD（待验证）</h3>
+          <ul id="matHold"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: EXPERIENCE ==================== -->
+    <section id="view-experience" class="view">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2>实战经验与踩坑库</h2>
+          <p>从 11 轮嘉立创 EDA Pro CLI 真实改板中沉淀的 12 条高价值防呆经验，支持搜索、分类过滤与一键复制。</p>
+        </div>
+        <span class="badge blue mono" id="expCount">12 / 12 条</span>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-row" id="expChips"></div>
+        <input class="search-input" id="expSearch" type="search" placeholder="搜索坑点、命令或关键字（如 L2、DRC、LED）" />
+      </div>
+
+      <div class="exp-grid" id="expGrid"></div>
+    </section>
+
+    <!-- ==================== VIEW 5: SKILL ==================== -->
+    <section id="view-skill" class="view">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2>Agent Skill 包与工具浏览器</h2>
+          <p>可直接安装至 Codex、Claude Code、OpenCode、Antigravity，附通用备份/会话守卫与 Gerber 门禁脚本。</p>
+        </div>
+        <button class="btn primary sm" id="copyInstallCodex" type="button">复制安装命令</button>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;">
+        <code class="mono" style="font-size:0.82rem;color:var(--green);">cp -R skills/pcb-copilot-lceda ~/.agents/skills/</code>
+        <span style="font-size:0.78rem;color:var(--text-muted);">兼容 Claude Code（<code>~/.claude/skills/</code>）与 Codex / OpenCode / Antigravity</span>
+      </div>
+
+      <div class="skill-shell">
+        <div class="panel" style="padding:12px;">
+          <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin:0 0 8px 6px;">文件结构</div>
+          <div class="file-list" id="skillFileList"></div>
+        </div>
+        <div class="panel" style="padding:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+            <code class="mono" id="skillFilePath" style="font-size:0.82rem;color:var(--blue);"></code>
+            <button class="btn sm" id="copySkillBtn" type="button">复制内容</button>
+          </div>
+          <div class="file-view" id="skillFileView"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: SUBMISSION ==================== -->
+    <section id="view-submission" class="view">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2>参赛申报书 · 一键式许愿项目</h2>
+          <p>严格按参赛表单 4 大板块编写，字数 ≤ 2000，点击右上角即可整段复制提交。</p>
+        </div>
+        <button class="btn primary sm" id="copySubBtn" type="button">一键复制全文</button>
+      </div>
+
+      <div class="prog-card" style="margin-bottom:16px;">
+        <div class="prog-head">
+          <span>正文字符数检查（表单上限 2000 字）</span>
+          <strong class="mono" id="subCount" style="color:var(--green);">-- / 2000</strong>
+        </div>
+        <div class="prog-track"><div class="prog-fill blue" id="subFill" style="width:70%;"></div></div>
+      </div>
+
+      <div class="sub-card" id="subBody"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>PCB Copilot · 一键式许愿项目 · MIT License · Verified on <strong>JLCEDA Pro 4.1.140</strong></span>
+    <span>
+      <a href="https://github.com/Yvonne-OH/pcb-copilot" target="_blank" rel="noreferrer">pcb-copilot</a> ·
+      <a href="https://github.com/Yvonne-OH/Lab2350" target="_blank" rel="noreferrer">Lab2350</a> ·
+      <a href="https://github.com/Yvonne-OH/Lab2350/commit/af73b4e7cd22e7bc1296fe6b3950ddb641a32f95" target="_blank" rel="noreferrer">V4.3.9 (af73b4e)</a>
+    </span>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lightbox-inner">
+      <img id="lightboxImg" alt="放大预览" />
+      <div class="lightbox-cap" id="lightboxCap"></div>
+      <button class="btn sm" id="lightboxClose" type="button">关闭（Esc）</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

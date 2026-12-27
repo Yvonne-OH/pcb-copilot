@@ -1,0 +1,136 @@
+{
+  "project": "PCB Copilot · 一键式许愿项目",
+  "case_project": "Lab2350 (RP2350B-MINI-A 三合一测量仪器)",
+  "eda_env": "JLCEDA Pro 4.1.140.8cc86230 (lceda-pro CLI)",
+  "repo": "https://github.com/Yvonne-OH/Lab2350",
+  "baseline_commit": "af73b4e7cd22e7bc1296fe6b3950ddb641a32f95",
+  "updated_at": "2026-12-27",
+  "status": "HOLD",
+  "status_note": "数字工程核验完成，实物打样/试插/板厂 DFM/射频与时序待验证",
+  "kpis": {
+    "sch_pcb_pins_total": 827,
+    "sch_pcb_pin_diff": 0,
+    "interboard_contacts_matched": 100,
+    "interboard_contacts_total": 100,
+    "bottom_native_drc": 0,
+    "bottom_unrouted_rats": 0,
+    "bottom_gerber_named_nets": 120,
+    "bottom_gerber_opens": 0,
+    "bottom_gerber_shorts": 0,
+    "bottom_gerber_missing_pads": 0,
+    "all_boards_gerber_named_nets_v434": 207,
+    "step_assembly_solids": 1191,
+    "insertion_envelope_checks": 43,
+    "bom_lines": 58,
+    "bom_parts_qty": 166,
+    "bom_plan_a_cny": 207.5,
+    "bom_plan_b_cny": 232.71,
+    "bom_plan_c_cny": 362.83
+  },
+  "boards_v434": [
+    {
+      "name": "Top_RF_Display",
+      "label": "顶板（射频/显示/操作）",
+      "size_mm": "42.00 × 46.05",
+      "pins": 107,
+      "pin_diff": 0,
+      "drc": 0,
+      "rats": 0,
+      "erc_warnings": 16,
+      "gerber_nets": 23,
+      "min_copper_gap_mm": 0.123935,
+      "min_gap_layer": "GBL"
+    },
+    {
+      "name": "Mid_Core",
+      "label": "中板（RP2350B/NAND/电源）",
+      "size_mm": "42.00 × 46.05",
+      "pins": 215,
+      "pin_diff": 0,
+      "drc": 0,
+      "rats": 0,
+      "erc_warnings": 10,
+      "gerber_nets": 64,
+      "min_copper_gap_mm": 0.120925,
+      "min_gap_layer": "GBL"
+    },
+    {
+      "name": "Bottom_IO",
+      "label": "底板（双ADC/DAC/LA/接口）",
+      "size_mm": "42.00 × 67.05 (V4.3.9)",
+      "pins": 505,
+      "pin_diff": 0,
+      "drc": 0,
+      "rats": 0,
+      "erc_warnings": 45,
+      "gerber_nets": 120,
+      "min_copper_gap_mm": 0.120563,
+      "min_gap_layer": "GTL"
+    }
+  ],
+  "bottom_layer_gaps_v439_mm": [
+    { "layer": "GTL (L1)", "gap_mm": 0.120563, "threshold_mm": 0.12 },
+    { "layer": "G1 (L15)", "gap_mm": 0.202361, "threshold_mm": 0.12 },
+    { "layer": "G2 (L16)", "gap_mm": 0.124688, "threshold_mm": 0.12 },
+    { "layer": "GBL (L2)", "gap_mm": 0.125673, "threshold_mm": 0.12 }
+  ],
+  "drc_trend": [
+    { "version": "V3", "drc": 65, "rats": 0, "note": "含 23 处方折蛇形与 710 条 ERC" },
+    { "version": "V4", "drc": 64, "rats": 0, "note": "原理图重排、ERC 降至 6 条、撤方折蛇形" },
+    { "version": "V4.1", "drc": 63, "rats": 0, "note": "原生相切圆弧布线、U22 时钟缩 59.5 mm" },
+    { "version": "V4.2", "drc": 48, "rats": 0, "note": "三板缩窄至 42 mm、新增 9 对测试点" },
+    { "version": "V4.3", "drc": 3, "rats": 0, "note": "侧向操作件重排，仅剩导入变更提示" },
+    { "version": "V4.3.4", "drc": 0, "rats": 0, "note": "换 ESP32-C5-Zero + LM66100/TPS2553，三板归零" },
+    { "version": "V4.3.9", "drc": 0, "rats": 0, "note": "底板 67.05 mm、四口 90° 侧插、外露面居中对齐" }
+  ],
+  "length_spread_v3_v4_mm": [
+    { "group": "ADC1 数据", "v3": 26.622, "v4": 17.192, "improved": true },
+    { "group": "ADC2 数据", "v3": 40.894, "v4": 43.880, "improved": false },
+    { "group": "ADC 双路时钟", "v3": 63.212, "v4": 63.486, "improved": false },
+    { "group": "DAC 含 CLK", "v3": 45.593, "v4": 43.242, "improved": true },
+    { "group": "LA 输入", "v3": 67.471, "v4": 30.743, "improved": true },
+    { "group": "LA 输出", "v3": 34.585, "v4": 28.713, "improved": true }
+  ],
+  "port_spacing_v437_v439_mm": [
+    { "metric": "MCX 相邻中心距", "v437": 7.30, "v439": 7.92 },
+    { "metric": "6 mm 座体净距", "v437": 1.30, "v439": 1.92 },
+    { "metric": "Ø6.50 插头包络净距", "v437": 0.80, "v439": 1.42 },
+    { "metric": "相邻地焊盘铜间距", "v437": 0.06, "v439": 0.68 },
+    { "metric": "地脚阻焊开窗间距", "v437": -0.0416, "v439": 0.5784 }
+  ],
+  "bom_plans": [
+    { "plan": "方案 A（低成本）", "total_cny": 207.50, "desc": "AD9280/AD9708 选用立创瑞盟 MS9280/MS9708，SW1 淘宝，裸板摊 5 套" },
+    { "plan": "方案 B（立创直采）", "total_cny": 232.71, "desc": "模拟转换器用瑞盟，SW1 改立创商城直采" },
+    { "plan": "方案 C（全原厂 ADI）", "total_cny": 362.83, "desc": "全套 ADI 原厂 AD9280ARSZ + AD9708ARUZ，立创直采" }
+  ],
+  "v439_moves_mm": [
+    { "refs": "D7、D6、R55", "old_y": 58.23, "new_y": 57.40, "delta": -0.83, "note": "等距 4.74 mm，LED 同步旋转 180°" },
+    { "refs": "R41、R40", "old_y": 57.72, "new_y": 57.40, "delta": -0.32, "note": "与 LED 横向中心对齐" },
+    { "refs": "Q1、R7", "old_y": 55.76, "new_y": 53.92, "delta": -1.84, "note": "分别位于 D7 / D6 正下方" }
+  ],
+  "verified_boundary": {
+    "digital_passed": [
+      "三板 827 引脚 SCH↔PCB 逐脚网表零差异（V4.3.4 起延续）",
+      "板间 100/100 对插触点按最近焊盘一一映射同网",
+      "底板原生 DRC 0、飞线 0（V4.3.9 重开回读）",
+      "底板 120 命名网络四层 Gerber 实铜开路/短路/漏焊盘均为 0",
+      "18 个测试点实铜连通核验全部通过",
+      "正面与背面丝印压阻焊开窗及字线交叠面积均为 0",
+      "1,191 个 STEP 实体总装布尔检查，仅复现原有 3 组对插件交叠",
+      "43 项接口插拔包络检查无碰撞（Ø6.50 mm 假设）"
+    ],
+    "estimated_only": [
+      "四个 90° 侧插座采用简化 STEP 包络模型",
+      "微雪 ESP32-C5-Zero P4 按背面照片仿射拟合（残差约 0.075 mm）",
+      "BOM 成本按 5 套裸板摊销与参考挂牌价估算（含淘宝/瑞盟替代项）",
+      "RP USB 与接口壳体 Y 向投影余量仅 0.16 mm"
+    ],
+    "pending_physical_hold": [
+      "实际插头、包胶（Ø7.50/8.00 mm）及线缆弯折试插",
+      "板厂四层叠层阻抗、GTL 0.120563 mm 与丝印距孔边 0.00915 mm DFM 确认",
+      "D6/D7 180° 旋转后的贴片料带极性人工复核",
+      "4.75 V 输入下 +5V_ESP 压降、限流、温升与防反灌实测",
+      "ESP32-C5 双频 Wi-Fi 6 / BLE 整机射频与 20/40 MSPS 高速时序实测"
+    ]
+  }
+}

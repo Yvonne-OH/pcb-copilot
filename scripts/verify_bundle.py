@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Self-check for the PCB Copilot competition bundle (stdlib only)."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def main() -> int:
+    errors: list[str] = []
+
+    required = [
+        "README.md",
+        "LICENSE",
+        ".gitignore",
+        "assets/lab2350/mcx-led-compare.png",
+        "assets/lab2350/short-edge-top.png",
+        "assets/lab2350/short-edge-front.png",
+        "assets/lab2350/step-assembly.png",
+        "assets/lab2350/step-exploded.png",
+        "assets/lab2350/bottom-gerber-front.png",
+        "assets/lab2350/esp32-c5-alignment.png",
+        "assets/lab2350/j5-j8-compare.png",
+        "docs/SUBMISSION.md",
+        "docs/EXPERIENCE.md",
+        "docs/WORKFLOW.md",
+        "docs/ROADMAP.md",
+        "skills/pcb-copilot-lceda/SKILL.md",
+        "skills/pcb-copilot-lceda/agents/openai.yaml",
+        "skills/pcb-copilot-lceda/references/lceda-cli.md",
+        "skills/pcb-copilot-lceda/references/high-speed-si.md",
+        "skills/pcb-copilot-lceda/references/arc-geometry.md",
+        "skills/pcb-copilot-lceda/references/multi-board-3d.md",
+        "skills/pcb-copilot-lceda/references/bom-cost-dfm.md",
+        "skills/pcb-copilot-lceda/references/case-lab2350.md",
+        "skills/pcb-copilot-lceda/workflows/pcb-wish-loop.workflow.json",
+        "scripts/lceda_session_guard.py",
+        "scripts/gerber_continuity_summary.py",
+        "scripts/data/lab2350_metrics.json",
+        "web/index.html",
+        "web/styles.css",
+        "web/data.js",
+        "web/app.js",
+    ]
+    for rel in required:
+        if not (ROOT / rel).is_file():
+            errors.append(f"Missing required file: {rel}")
+
+    wf_path = ROOT / "skills/pcb-copilot-lceda/workflows/pcb-wish-loop.workflow.json"
+    if wf_path.is_file():
+        wf = json.loads(wf_path.read_text(encoding="utf-8"))
+        stages = wf.get("stages", [])
+        if len(stages) != 9:
+            errors.append(f"Expected 9 workflow stages, got {len(stages)}")
+        ids = {s.get("id") for s in stages}
+        for s in stages:
+            for nxt in s.get("next", []):
+                if nxt not in ids:
+                    errors.append(f"Workflow next target missing: {s.get('id')} -> {nxt}")
+
+    metrics_path = ROOT / "scripts/data/lab2350_metrics.json"
+    if metrics_path.is_file():
+        m = json.loads(metrics_path.read_text(encoding="utf-8"))
+        if m["kpis"]["sch_pcb_pins_total"] != 827:
+            errors.append("Unexpected KPI sch_pcb_pins_total")
+
+    sub_path = ROOT / "docs/SUBMISSION.md"
+    sub_chars = 0
+    if sub_path.is_file():
+        txt = sub_path.read_text(encoding="utf-8")
+        marker = "<!-- SUBMISSION_BODY_START -->"
+        end_marker = "<!-- SUBMISSION_BODY_END -->"
+        if marker in txt and end_marker in txt:
+            body = txt.split(marker, 1)[1].split(end_marker, 1)[0].strip()
+            sub_chars = len(body)
+            if sub_chars > 2000:
+                errors.append(f"Submission body exceeds 2000 chars: {sub_chars}")
+        else:
+            errors.append("Missing SUBMISSION_BODY_START/END markers in docs/SUBMISSION.md")
+
+    skill_path = ROOT / "skills/pcb-copilot-lceda/SKILL.md"
+    if skill_path.is_file():
+        st = skill_path.read_text(encoding="utf-8")
+        if not (st.startswith("---") and "name: pcb-copilot-lceda" in st and "description:" in st):
+            errors.append("SKILL.md missing valid YAML frontmatter")
+
+    result = {
+        "ok": not errors,
+        "checked_files": len(required),
+        "submission_body_chars": sub_chars,
+        "errors": errors,
+    }
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if not errors else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

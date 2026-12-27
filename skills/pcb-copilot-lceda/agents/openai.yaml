@@ -1,0 +1,4 @@
+interface:
+  display_name: "PCB Copilot (JLCEDA Pro CLI)"
+  short_description: "嘉立创 EDA 专业版 AI 全流程硬件设计、自动验证与多板 3D 交付技能"
+  default_prompt: "使用 $pcb-copilot-lceda 对当前嘉立创 EDA .eprj3 工程执行需求分析、备份、改板、DRC/Gerber/丝印/3D 闭环验证并输出带 HOLD 门禁的交付报告。"
