@@ -1,0 +1,10 @@
+{
+  "groups": { "Main_Sensor": 12, "Shield_Lid": 1 },
+  "bbox_mm": {
+    "Main_Sensor": [0.0, 0.0, 0.0, 48.0, 32.0, 5.8],
+    "Shield_Lid": [16.0, 9.0, 8.2, 30.0, 23.0, 11.4]
+  },
+  "absolute_board_z_mm": [0.0, 8.2],
+  "boolean_cross_group_tests": 1,
+  "intersections": []
+}

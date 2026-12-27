@@ -452,31 +452,29 @@ python3 scripts/lceda_session_guard.py close-cli-sessions`
   submissionSections: [
     {
       title: "1. 场景与痛点",
-      body: `面向嵌入式硬件与多层/多板 PCB 迭代环节。从需求拆解、器件选型、原理图同步、布局布线，到 DRC、Gerber 实铜核验、3D 装配检查及生产资料导出，链路长且高度依赖经验。高密度多板堆叠中，哪怕只把底板缩短 5 mm 或调整一个接口位置，都会引发器件干涉、丝印压窗、阻焊连窗、层间回流断裂与贴片极性风险；传统人工改板易漏检且返工周期长。同时，直接让大模型操作 EDA 容易出现“返回成功但未落盘”“自动布线层互换”“放宽规则凑零 DRC”等工程事故。`
+      body: `面向嵌入式硬件与多层/多板 PCB 迭代环节。从需求拆解、原理图同步、布局布线，到 DRC、Gerber 实铜核验、3D 装配检查及资料导出，链路长且高度依赖经验。高密度多板堆叠中，哪怕只把底板缩短 5 mm 或调整一个接口位置，都会引发器件干涉、丝印压窗、阻焊连窗与贴片极性风险；且大模型直接操作 EDA 易出现“返回 ok:true 但未落盘”“自动布线层互换”“删规则凑零 DRC”等事故。`
     },
     {
       title: "2. 核心功能",
-      body: `交付一套面向嘉立创 EDA 专业版的 AI Agent Skill（pcb-copilot-lceda）与 9 阶段闭环 Workflow（Wish → Backup → Constraint → SCH Sync → Layout → Route/Arc → Multi-Verify Repair Loop → 3D/Export → Archive/HOLD）：
-（1）自然语言需求转约束：把“缩窄板宽”“四口改 90° 侧插”“外露灯位与丝印居中对齐”等口语需求拆解为固定孔位、可移器件清单与净空硬约束；
-（2）受控改板与圆弧优化：原子移件并强制回读，支持原生相切圆弧走线与退距检查，撤除无依据方折蛇形；
-（3）多维自动验证与修复回环：串联原理图/PCB 逐脚网表、跨板触点映射、原生 DRC/飞线、四层 Gerber 实铜连通与异铜岛间距、正背面丝印净空检查，失败自动带坐标回流修复；
-（4）多板 3D 装配与离线交付：自动完成 STEP 跨组求交、接口插拔包络分析、BOM 多方案成本对比、同尺度前后对照图与交互式 HTML 总览；
-差异点：不同于单纯“生成脚本/画草图”的 AI 工具，本方案内建“改前 SHA-256 备份 + 禁止删规则 + 重开回读 + 实铜复核 + 诚实标注 HOLD/退步项”的工程级安全门禁。`
+      body: `交付一套零外部依赖、开箱可运行的通用 AI 硬件工作台（./start.sh）、Agent Skill（pcb-copilot-lceda）与 9 阶段闭环 Workflow：
+（1）通用工程扫描与多 AI API 接入：支持导入任意本地 .eprj3/Gerber/PDF/STEP 工程，可自由接入 OpenAI、DeepSeek、通义千问、智谱、Kimi、Claude、Gemini、Ollama 或自定义兼容端点（未配 Key 自动降级本地规则规划）；
+（2）实时交互与执行进度：提供 AI 对话许愿与 SSE 实时进度控制台，实际执行需求解析、SHA-256 备份、.esch2 格式校验、Gerber 实铜门禁、3D 场景刷新并持久化运行记录；
+（3）内置三大真实工程预览器：.esch2 源文件解析与 PDF 原理图预览、纯 Canvas RS-274X Gerber 2D 多层交互视图（图层开关/平移缩放/mm 坐标）、零依赖 Canvas 3D 堆叠旋转与分层爆炸视图；
+差异点：不是静态展示页，也不是只绑死单一工程的脚本，而是可面向任意硬件工程运行、且内建“备份 + 回读 + 防层互换 + 实铜复核 + 诚实 HOLD”安全门禁的工程级工作台。`
     },
     {
       title: "3. EDA 接入方案",
-      body: `以嘉立创 EDA 专业版 CLI（lceda-pro V4.1.140）为统一执行底座，结合 Python/JS 几何计算脚本与可复用 Agent Skills（兼容 Codex、Claude Code、OpenCode、Antigravity）。通过 lceda-pro doctor/session 管理隔离副本会话，避免抢占用户窗口；写 .esch2/.epcb2 前先跑 format validate 校验必填字段（如补齐 TEXT.strikeout）；通过 invoke 调用 pcb_PrimitiveComponent.modify（强制 get 回读）、PCB_PrimitiveArc.create、rebuildAllCopperRegions 与 PCB_Drc.check 分组树，并以逐网分层校验防范自动布线 L2↔L16 层互换；收尾自动关闭并销毁会话，执行 SHA-256 全量校验。`
+      body: `以嘉立创 EDA 专业版 CLI（lceda-pro V4.1.140）为执行底座，使用 Python 3 标准库实现 server/（REST + SSE + 安全文件路由）与真实解析器（JLCEDA || NDJSON 格式 .esch2/.epcb2 与 RS-274X Gerber）。支持 doctor/session list/format validate/close --destroy 与隔离副本备份，检出 TEXT.strikeout 缺失、防 L2↔L16 层互换；无 CLI 环境亦可优雅降级运行规划、静态检查、Gerber 与 2D/3D 预览。`
     },
     {
       title: "4. 预期交付与验证",
-      body: `最终交付四类可运行成果：① 可安装的 pcb-copilot-lceda Skill 包与机器可读 Workflow JSON；② 通用备份/会话守卫、Gerber 门禁汇总与自检脚本；③ 面向评审的精美交互式前端工作台（含 Workflow 动态回放、许愿模拟器、演进图表、踩坑经验库与申报书一键复制）；④ 真实工程验证与复盘文档。
-已以自主设计的 Lab2350（RP2350B + ESP32-C5，三板四层堆叠，含双路示波器/AWG/12 路逻辑分析）完成 V3→V4.3.9 共 11 轮迭代验证：
-- 827 引脚 SCH↔PCB 逐脚零差异，100/100 跨板触点同网；
-- 底板原生 DRC 65→0、飞线 0，ERC 警告 710→6（V4 阶段）；
-- 120 个底板命名网络 Gerber 实铜开路/短路/漏焊盘均为 0（V4.3.4 三板共 207 网）；
-- 1,191 个 STEP 实体装配检查无新增干涉，43 项插拔包络无碰撞；
-- 正背面丝印压阻焊开窗面积均为 0，BOM 三方案覆盖 ¥207.50–¥362.83（58 行/166 件）。
-后续维持 HOLD，拟通过实际打样、Ø7.50/8.00 mm 插头试插、板厂 DFM、4.75V 电源热/反灌及高速/射频实测完成物理闭环验证。`
+      body: `最终交付独立开源仓库 Yvonne-OH/pcb-copilot：① 一键可运行前后端工作台与内置通用示例工程 Demo_Sensor（含故意埋入的 .esch2 缺陷，启动即跑通检出）；② 可安装 pcb-copilot-lceda Skill 与 Workflow JSON；③ 备份守卫与 Gerber 门禁脚本；④ 与自主硬件全栈项目 Yvonne-OH/Lab2350（RP2350B + ESP32-C5 三板四层仪器）联动验证：
+- 827 引脚 SCH↔PCB 零差异，100/100 跨板触点同网；
+- 原生 DRC 65→0、飞线 0，ERC 710→6（V4 阶段）；
+- 底板 120 网 Gerber 实铜开/短/漏均 0（V4.3.4 三板共 207 网）；
+- 1,191 个 STEP 实体装配无新增干涉，43 项插拔包络无碰撞；
+- 正背面丝印压阻焊开窗为 0，BOM 三方案 ¥207.50–¥362.83（58 行/166 件）。
+后续维持 HOLD，拟通过实际打样、插头试插、板厂 DFM 与电源/射频/高速实测完成物理闭环。`
     }
   ]
 };

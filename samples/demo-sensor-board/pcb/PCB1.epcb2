@@ -1,0 +1,12 @@
+{"type":"DOCHEAD","ticket":1}||{"docType":"PCB","uuid":"demo-pcb-001","editVersion":"4.1.140"}|
+{"type":"COMPONENT","ticket":2,"id":"c1"}||{"designator":"U1","layerId":1,"net":""}|
+{"type":"COMPONENT","ticket":3,"id":"c2"}||{"designator":"U2","layerId":1,"net":""}|
+{"type":"COMPONENT","ticket":4,"id":"c3"}||{"designator":"J1","layerId":1,"net":""}|
+{"type":"LINE","ticket":5,"id":"l1"}||{"net":"3V3","layerId":1}|
+{"type":"LINE","ticket":6,"id":"l2"}||{"net":"I2C_SDA","layerId":1}|
+{"type":"LINE","ticket":7,"id":"l3"}||{"net":"I2C_SCL","layerId":1}|
+{"type":"LINE","ticket":8,"id":"l4"}||{"net":"GND","layerId":2}|
+{"type":"ARC","ticket":9,"id":"a1"}||{"net":"USB_DP","layerId":1}|
+{"type":"ARC","ticket":10,"id":"a2"}||{"net":"USB_DN","layerId":1}|
+{"type":"VIA","ticket":11,"id":"v1"}||{"net":"GND","layerId":12}|
+{"type":"PAD","ticket":12,"id":"pd1"}||{"net":"3V3","layerId":1}|

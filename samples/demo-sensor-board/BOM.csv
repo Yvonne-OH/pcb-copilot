@@ -1,0 +1,6 @@
+Designator,Value,Footprint,Qty,Note
+U1,ESP32-S3-MINI,MOD-SMD,1,主控与双模无线
+U2,BME680,LGA-8,1,温湿度气压 VOC 传感器
+J1,USB-C-16P,USB-C-SMD,1,供电与调试
+R1,10kΩ,R0603,1,上拉电阻
+D1,LED-GREEN,LED0603,1,状态指示灯

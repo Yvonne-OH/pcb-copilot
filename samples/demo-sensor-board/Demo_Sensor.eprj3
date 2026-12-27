@@ -1,0 +1,8 @@
+{
+  "name": "Demo_Sensor",
+  "version": "1.0.0",
+  "profile": {
+    "schematics": { "Schematic1": "sch/Schematic1" },
+    "pcbs": { "PCB1": "pcb/PCB1.epcb2" }
+  }
+}

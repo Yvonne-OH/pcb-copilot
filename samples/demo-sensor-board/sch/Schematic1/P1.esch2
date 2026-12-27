@@ -1,0 +1,24 @@
+{"type":"DOCHEAD","ticket":1}||{"docType":"SCHEMATIC","uuid":"demo-sch-001","editVersion":"4.1.140"}|
+{"type":"CANVAS","ticket":2,"id":"CANVAS"}||{"originX":0,"originY":0,"yAxisDirection":"up"}|
+{"type":"PART","ticket":3,"id":"U1"}||{"title":"ESP32-S3-MINI","BBOX":[-40,-30,40,30]}|
+{"type":"ATTR","ticket":4,"id":"a1"}||{"partId":"U1","key":"Designator","value":"U1"}|
+{"type":"ATTR","ticket":5,"id":"a2"}||{"partId":"U1","key":"Net","value":"3V3"}|
+{"type":"PART","ticket":6,"id":"U2"}||{"title":"BME680","BBOX":[-20,-15,20,15]}|
+{"type":"ATTR","ticket":7,"id":"a3"}||{"partId":"U2","key":"Designator","value":"U2"}|
+{"type":"PART","ticket":8,"id":"J1"}||{"title":"USB-C-16P","BBOX":[-20,-10,20,10]}|
+{"type":"ATTR","ticket":9,"id":"a4"}||{"partId":"J1","key":"Designator","value":"J1"}|
+{"type":"PART","ticket":10,"id":"R1"}||{"title":"10kΩ","BBOX":[-10,-4,10,4]}|
+{"type":"ATTR","ticket":11,"id":"a5"}||{"partId":"R1","key":"Designator","value":"R1"}|
+{"type":"PART","ticket":12,"id":"D1"}||{"title":"LED-GREEN","BBOX":[-8,-4,8,4]}|
+{"type":"ATTR","ticket":13,"id":"a6"}||{"partId":"D1","key":"Designator","value":"D1"}|
+{"type":"WIRE","ticket":14,"id":"w1"}||{"net":"3V3","line":[0,0,40,0]}|
+{"type":"WIRE","ticket":15,"id":"w2"}||{"net":"GND","line":[0,-10,40,-10]}|
+{"type":"WIRE","ticket":16,"id":"w3"}||{"net":"I2C_SDA","line":[40,10,80,10]}|
+{"type":"WIRE","ticket":17,"id":"w4"}||{"net":"I2C_SCL","line":[40,20,80,20]}|
+{"type":"WIRE","ticket":18,"id":"w5"}||{"net":"USB_DP","line":[-40,0,-10,0]}|
+{"type":"WIRE","ticket":19,"id":"w6"}||{"net":"USB_DN","line":[-40,-6,-10,-6]}|
+{"type":"PIN","ticket":20,"id":"p1"}||{"x":-40,"y":0}|
+{"type":"PIN","ticket":21,"id":"p2"}||{"x":-40,"y":-6}|
+{"type":"PIN","ticket":22,"id":"p3"}||{"x":40,"y":10}|
+{"type":"PIN","ticket":23,"id":"p4"}||{"x":40,"y":20}|
+{"type":"TEXT","ticket":24,"id":"t1"}||{"text":"Demo Sensor Board Rev A","x":0,"y":40}|
