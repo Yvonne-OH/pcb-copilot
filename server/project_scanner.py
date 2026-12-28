@@ -240,6 +240,23 @@ def _build_scene_3d(
         except Exception:
             pass
 
+    # 逐器件 3D 包络（生成器写入的 assembly_collision.json.components）
+    if collision_path and collision_path.exists():
+        try:
+            col = json.loads(collision_path.read_text(encoding="utf-8", errors="replace"))
+            for ref, bb in (col.get("components") or {}).items():
+                if isinstance(bb, list) and len(bb) == 6:
+                    boxes.append({
+                        "id": f"cmp_{ref}",
+                        "label": ref,
+                        "group": 0,
+                        "kind": "component",
+                        "color": "#3d4a5c",
+                        "bounds": [float(v) for v in bb],
+                    })
+        except Exception:
+            pass
+
     if ports_path and ports_path.exists():
         try:
             pd = json.loads(ports_path.read_text(encoding="utf-8", errors="replace"))

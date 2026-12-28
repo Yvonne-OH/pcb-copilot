@@ -26,6 +26,11 @@ def main() -> int:
         "server/parsers.py",
         "server/eda_bridge.py",
         "server/workflow_runner.py",
+        "server/hw_catalog.py",
+        "server/hw_generator.py",
+        "server/workflow_defs.py",
+        "server/workflow_engine.py",
+        "scripts/smoke_oneclick.py",
         "samples/demo-sensor-board/Demo_Sensor.eprj3",
         "samples/demo-sensor-board/sch/Schematic1/P1.esch2",
         "samples/demo-sensor-board/gerber/Gerber_BoardOutlineLayer.GKO",
@@ -100,6 +105,36 @@ def main() -> int:
         st = skill_path.read_text(encoding="utf-8")
         if not (st.startswith("---") and "name: pcb-copilot-lceda" in st and "description:" in st):
             errors.append("SKILL.md missing valid YAML frontmatter")
+
+    # DAG 工作流模板完整性：节点/边/无环/关键路径
+    try:
+        sys.path.insert(0, str(ROOT))
+        from server import workflow_defs  # noqa: E402
+        for cid in ("sensor_hub", "mcu_core", "power_board", "motor_driver", "carrier",
+                    "hmi_board", "wireless", "daq", "led_driver", "custom"):
+            wf = workflow_defs.build_workflow(cid, {"interfaces": ["USB", "I2C"]})
+            ids = {n["id"] for n in wf["nodes"]}
+            if len(wf["nodes"]) < 11:
+                errors.append(f"workflow {cid}: 节点数不足 {len(wf['nodes'])}")
+            for e in wf["edges"]:
+                if e["from"] not in ids or e["to"] not in ids:
+                    errors.append(f"workflow {cid}: 非法边 {e}")
+            # 拓扑无环校验
+            deps = {n["id"]: [d for d in n["deps"] if d in ids] for n in wf["nodes"]}
+            seen: set[str] = set()
+            stack = list(ids)
+            while stack:
+                cur = stack.pop()
+                if cur in seen:
+                    continue
+                seen.add(cur)
+                stack.extend(deps[cur])
+            if len(seen) != len(ids):
+                errors.append(f"workflow {cid}: 依赖图存在环")
+            if not wf["critical_path"]:
+                errors.append(f"workflow {cid}: 关键路径为空")
+    except Exception as exc:  # pragma: no cover
+        errors.append(f"workflow_defs 校验失败: {exc}")
 
     result = {
         "ok": not errors,

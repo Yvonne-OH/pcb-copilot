@@ -64,10 +64,18 @@
   function initTheme() {
     const p = new URLSearchParams(location.search);
     const saved = localStorage.getItem("pcb_copilot_theme");
-    const theme = p.get("theme") || saved || "dark";
+    // 未显式选择时跟随系统外观（dark-mode.md › Best practices）
+    const systemTheme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    const theme = p.get("theme") || saved || systemTheme;
     document.documentElement.setAttribute("data-theme", theme);
     const update = () => $("#themeToggle").textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀︎ 浅色" : "☾ 深色";
     update();
+    // 用户未手动选择时，随系统外观实时切换
+    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", e => {
+      if (localStorage.getItem("pcb_copilot_theme")) return;
+      document.documentElement.setAttribute("data-theme", e.matches ? "light" : "dark");
+      update();
+    });
     $("#themeToggle").addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
@@ -818,6 +826,479 @@
     const qView = new URLSearchParams(location.search).get("view");
     if (qView && $(`#view-${qView}`)) switchView(qView);
   }
+
+
+  // ==================== 任意硬件一键开发 + 工作流 DAG ====================
+  const HW = {
+    categories: [], cat: null, params: {}, wish: "",
+    templates: [], template: null, wf: null, layout: null,
+    run: null, runId: null, es: null,
+    dag: { scale: 1, tx: 16, ty: 16, drag: false, lx: 0, ly: 0 },
+    selNode: null,
+  };
+  const KIND_COLOR = { ai: "#8a6fb5", gen: "#4c956c", verify: "#5b8db8", export: "#e0a458", gate: "#c06c5b" };
+  const KIND_NAME = { ai: "AI", gen: "生成", verify: "校验", export: "导出", gate: "门禁" };
+  const HW_STATUS = { pending: "待运行", running: "执行中", done: "完成", failed: "失败", skipped: "跳过", warn: "告警" };
+  // 统一线性图标语言：24×24 视框 / 1.7 描边 / currentColor（icons.md：图标共享同一视觉语言）
+  const HW_ICONS = {
+    sensor_hub: '<path d="M3 15l4-6 3 7 4-9 3 8 4-4"/><path d="M3 20h18"/>',
+    mcu_core: '<rect x="7" y="7" width="10" height="10" rx="2.2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+    power_board: '<rect x="2.5" y="7" width="16" height="10" rx="3"/><path d="M21.5 10.5v3"/><path d="M12 9l-2.2 3.6h2.8L10.6 16"/>',
+    motor_driver: '<circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.7M12 18.5v2.7M2.8 12h2.7M18.5 12h2.7M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9"/>',
+    carrier: '<rect x="3" y="8.5" width="18" height="7" rx="2"/><path d="M7 8.5V5M11 8.5V5M15 8.5V5M19 8.5V5M7 15.5v3.5M11 15.5v3.5M15 15.5v3.5M19 15.5v3.5"/>',
+    hmi_board: '<rect x="3" y="4.5" width="18" height="11.5" rx="2.2"/><path d="M8.5 20h7M12 16v4"/>',
+    wireless: '<path d="M4.2 15.8a11 11 0 0 1 15.6 0"/><path d="M7.6 12.4a6.4 6.4 0 0 1 8.8 0"/><path d="M10.6 9.2a2.6 2.6 0 0 1 2.8 0"/><circle cx="12" cy="18.6" r="1.3" fill="currentColor" stroke="none"/>',
+    daq: '<path d="M3 20h18"/><path d="M5 16.5l4-5.2 3.2 3.4L16 7l3 4.2"/>',
+    led_driver: '<path d="M9.2 18.2h5.6"/><path d="M10.2 21h3.6"/><path d="M12 3.2a6 6 0 0 1 3.5 10.8c-.8.6-1.1 1.3-1.1 2.2H9.6c0-.9-.3-1.6-1.1-2.2A6 6 0 0 1 12 3.2z"/>',
+    custom: '<path d="M4 8h9M17.5 8H20M4 16h3.5M12 16h8"/><circle cx="15" cy="8" r="2.1"/><circle cx="9.5" cy="16" r="2.1"/>',
+  };
+  function hwIcon(id, size = 22) {
+    return `<svg class="ic-svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HW_ICONS[id] || HW_ICONS.custom}</svg>`;
+  }
+
+
+  function esc(s) {
+    const M = { "&": "\u0026amp;", "<": "\u0026lt;", ">": "\u0026gt;", '"': "\u0026quot;", "'": "\u0026#39;" };
+    return String(s ?? "").replace(/[&<>"']/g, c => M[c]);
+  }
+
+  function hwLog(text, cls = "") {
+    const box = $("#flowLog");
+    if (!box) return;
+    if (box.querySelector(".hint")) box.innerHTML = "";
+    const line = document.createElement("div");
+    line.className = "log-line " + cls;
+    line.innerHTML = `<span class="log-ts">${new Date().toTimeString().slice(0, 8)}</span>${esc(text)}`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+    while (box.children.length > 400) box.removeChild(box.firstChild);
+  }
+
+  // ---------- 右栏空态：产物能力 + 执行流程（填充留白，information over decoration） ----------
+  function hwRenderSideEmpty() {
+    const pb = $("#devPreviewBody"), rb = $("#devRunBody");
+    if (pb) pb.innerHTML = `
+      <div class="cap-grid">
+        <div class="cap"><div class="cap-ic">${hwIcon("mcu_core", 18)}</div><div><b>原理图真格式</b><span>DEVICE / SYMBOL / SCH_PAGE，过 lceda-pro 校验</span></div></div>
+        <div class="cap"><div class="cap-ic">${hwIcon("daq", 18)}</div><div><b>PCB 与 Gerber</b><span>网格布局 + 双层 A* 布线，RS-274X 四层光绘</span></div></div>
+        <div class="cap"><div class="cap-ic">${hwIcon("custom", 18)}</div><div><b>BOM / CPL / 3D</b><span>物料与成本、贴片坐标、装配包络</span></div></div>
+        <div class="cap"><div class="cap-ic">${hwIcon("power_board", 18)}</div><div><b>ERC / CAM 门禁</b><span>开路、短路、间距均为真实几何复核</span></div></div>
+      </div>`;
+    if (rb) {
+      const wf = HW.wf || (HW.templates[0] && HW.templates[0].workflow);
+      if (!wf) { rb.innerHTML = '<div class="hint">尚未启动。点右上角「▶ 一键开发」，工作流会在后台真正生成工程并实时回报进度。</div>'; return; }
+      rb.innerHTML = `<div class="tl">${wf.nodes.map((n, i) => `
+        <div class="tl-item"><span class="tl-dot"></span>
+          <div class="tl-body"><b>${esc(n.id)} · ${esc(n.title)}</b><span>${esc(n.desc || "")}</span></div>
+          <span class="tl-est mono">${esc(n.est)}s</span>
+        </div>`).join("")}</div>`;
+    }
+  }
+
+  // ---------- 品类与参数表单 ----------
+  function hwRenderCategories() {
+    const grid = $("#catGrid");
+    grid.innerHTML = HW.categories.map(c => `
+      <div class="cat-card ${HW.cat && HW.cat.id === c.id ? "sel" : ""}" data-cat="${c.id}" tabindex="0" role="button" aria-pressed="${HW.cat && HW.cat.id === c.id}">
+        <div class="ic">${hwIcon(c.id, 22)}</div>
+        <div class="nm">${esc(c.name)}</div>
+        <div class="tg">${esc(c.tagline)}</div>
+      </div>`).join("");
+    grid.querySelectorAll(".cat-card").forEach(el => {
+      const pick = () => {
+        HW.cat = HW.categories.find(c => c.id === el.dataset.cat);
+        HW.params = {};
+        hwRenderCategories();
+        hwRenderParamForm();
+      };
+      el.addEventListener("click", pick);
+      el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    });
+  }
+
+  function hwRenderParamForm() {
+    const box = $("#paramForm");
+    if (!HW.cat) { box.innerHTML = '<div class="hint">先选择一个硬件品类。</div>'; return; }
+    box.innerHTML = HW.cat.params.map(p => {
+      const val = HW.params[p.key] !== undefined ? HW.params[p.key] : p.default;
+      if (p.type === "select") {
+        return `<div class="param-field"><label>${esc(p.label)}${p.unit ? "（" + esc(p.unit) + "）" : ""}</label>
+          <select data-pk="${p.key}">${p.options.map(o => `<option ${String(o) === String(val) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+      }
+      if (p.type === "multi") {
+        const on = Array.isArray(val) ? val : [];
+        return `<div class="param-field" style="grid-column:1/-1"><label>${esc(p.label)}</label>
+          <div class="param-multi" data-pk="${p.key}">${p.options.map(o => `<button type="button" class="chip ${on.includes(o) ? "on" : ""}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`;
+      }
+      if (p.type === "toggle") {
+        return `<div class="param-field"><label>${esc(p.label)}</label>
+          <select data-pk="${p.key}"><option value="true" ${val ? "selected" : ""}>开启</option><option value="false" ${!val ? "selected" : ""}>关闭</option></select></div>`;
+      }
+      if (p.type === "text") {
+        return `<div class="param-field" style="grid-column:1/-1"><label>${esc(p.label)}</label>
+          <input data-pk="${p.key}" type="text" value="${esc(val)}" placeholder="${esc(p.help || "")}"></div>`;
+      }
+      return `<div class="param-field"><label>${esc(p.label)}${p.unit ? "（" + esc(p.unit) + "）" : ""}</label>
+        <input data-pk="${p.key}" type="number" value="${esc(val)}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""}></div>`;
+    }).join("");
+    box.querySelectorAll("input[data-pk],select[data-pk]").forEach(el => el.addEventListener("change", () => {
+      const spec = HW.cat.params.find(p => p.key === el.dataset.pk);
+      let v = el.value;
+      if (spec && spec.type === "number") v = Number(v);
+      if (spec && spec.type === "toggle") v = el.value === "true";
+      HW.params[el.dataset.pk] = v;
+    }));
+    box.querySelectorAll(".param-multi").forEach(mw => mw.addEventListener("click", e => {
+      const b = e.target.closest(".chip"); if (!b) return;
+      const key = mw.dataset.pk;
+      const cur = Array.isArray(HW.params[key]) ? HW.params[key].slice()
+        : (HW.cat.params.find(p => p.key === key)?.default || []);
+      const v = b.dataset.v;
+      const i = cur.indexOf(v);
+      if (i >= 0) cur.splice(i, 1); else cur.push(v);
+      HW.params[key] = cur;
+      b.classList.toggle("on");
+    }));
+  }
+
+  function hwCollect() {
+    if (!HW.cat) { toast("请先选择硬件品类"); return null; }
+    HW.wish = $("#devWish").value.trim();
+    return { category_id: HW.cat.id, params: HW.params, wish: HW.wish };
+  }
+
+  // ---------- 方案预览 ----------
+  async function hwPreview() {
+    const payload = hwCollect();
+    if (!payload) return;
+    $("#devPreviewBody").innerHTML = '<div class="hint">正在推导方案…</div>';
+    try {
+      const data = await api("/api/hw/plan", { method: "POST", body: JSON.stringify(payload) });
+      HW.wf = data.workflow; HW.preview = data.preview;
+      const p = data.preview;
+      const est = (p.parts || []).reduce((s, x) => s + (x.price || 0), 0);
+      $("#devPreviewBody").innerHTML = `
+        <div class="stat-row">
+          <div class="stat-pill"><b>${p.board.length_mm}×${p.board.width_mm}</b> mm</div>
+          <div class="stat-pill"><b>${p.board.layers}</b> 层</div>
+          <div class="stat-pill"><b>${p.parts_count}</b> 器件</div>
+          <div class="stat-pill"><b>${p.nets_count}</b> 网络</div>
+          <div class="stat-pill"><b>¥${est.toFixed(0)}</b> 器件估算</div>
+          <div class="stat-pill"><b>${data.workflow.node_count}</b> 工作流节点</div>
+        </div>
+        <div class="block-chips">${p.blocks.map(b => `<span class="block-chip" style="background:${b.color}">${esc(b.name)}</span>`).join("")}</div>
+        <h4 style="margin:12px 0 4px;font-size:0.82rem;">关键器件（含 LCSC 候选料号）</h4>
+        <table class="metric-table">
+          ${p.parts.filter(x => x.kind !== "passive").slice(0, 8).map(x => `<tr><td>${esc(x.ref)}</td><td>${esc(x.value)}<div class="hint" style="font-size:0.7rem">${esc(x.footprint)} · ${esc(x.lcsc || "待选型")} · ${esc(x.confidence)}</div></td></tr>`).join("")}
+        </table>
+        <h4 style="margin:12px 0 4px;font-size:0.82rem;">风险与提示</h4>
+        <ul class="risk-list">${p.risks.map(r => `<li>${esc(r)}</li>`).join("")}</ul>`;
+    } catch (e) {
+      $("#devPreviewBody").innerHTML = `<div class="hint">方案预览失败：${esc(e.message)}</div>`;
+    }
+  }
+
+  // ---------- 运行与进度 ----------
+  async function hwRun() {
+    const payload = hwCollect();
+    if (!payload) return;
+    try {
+      const data = await api("/api/hw/runs", { method: "POST", body: JSON.stringify(payload) });
+      HW.runId = data.run_id; HW.run = data.run;
+      hwLog(`▶ 启动一键开发 run=${data.run_id}（${HW.run.workflow.name}）`);
+      hwRenderRun();
+      hwOpenEvents(data.run_id);
+    } catch (e) {
+      toast("启动失败：" + e.message);
+    }
+  }
+
+  function hwOpenEvents(runId) {
+    if (HW.es) { HW.es.close(); HW.es = null; }
+    const es = new EventSource(`/api/hw/runs/${runId}/events`);
+    HW.es = es;
+    es.onmessage = (msg) => {
+      let ev; try { ev = JSON.parse(msg.data); } catch { return; }
+      const d = ev.data || {};
+      if (ev.type === "node") {
+        if (HW.run && HW.run.nodes[d.id]) {
+          Object.assign(HW.run.nodes[d.id], { status: d.status, summary: d.summary, duration: d.duration, metrics: d.metrics || HW.run.nodes[d.id].metrics });
+        }
+        if (d.log) hwLog(`[${d.id}] ${d.log}`, d.status === "failed" ? "err" : "");
+        if (HW.template && HW.layout) dagPaint();
+        hwRenderRun();
+        if (HW.selNode === d.id) hwRenderNodeDetail();
+      } else if (ev.type === "progress") {
+        const bar = $("#runProgressBar"); if (bar) bar.style.width = d.percent + "%";
+      } else if (ev.type === "plan") {
+        hwLog(`◈ 规划模式：${d.mode || "-"}`);
+      } else if (ev.type === "done") {
+        hwLog(`✔ 运行结束：${d.status}${d.failed && d.failed.length ? "（失败节点 " + d.failed.join(",") + "）" : ""}`);
+        if (d.result) HW.run = { ...(HW.run || {}), nodes: (HW.run || {}).nodes || {}, result: d.result, status: d.status, progress: { percent: 100 } };
+        hwRenderRun();
+        es.close(); HW.es = null;
+      }
+    };
+    es.onerror = () => { };
+  }
+
+  function hwRenderRun() {
+    const box = $("#devRunBody");
+    const run = HW.run;
+    if (!run) return;
+    const nodes = Object.values(run.nodes || {});
+    const done = nodes.filter(n => ["done", "skipped"].includes(n.status)).length;
+    const pct = run.progress ? run.progress.percent : Math.round(100 * done / Math.max(1, nodes.length));
+    const res = run.result;
+    const verdict = res ? res.verdict : null;
+    box.innerHTML = `
+      <div class="run-head">
+        <div><b>${esc((run.workflow && run.workflow.name) || "工作流")}</b>
+          <div class="hint" style="font-size:0.72rem">run=${esc(run.id || HW.runId || "")} · ${done}/${nodes.length} 节点</div></div>
+        ${verdict ? `<span class="verdict-chip ${verdict.startsWith("PASS") ? "verdict-pass" : "verdict-hold"}">${esc(verdict)}</span>` : ""}
+      </div>
+      <div class="run-progress"><i id="runProgressBar" style="width:${pct}%"></i></div>
+      <div class="mini-node-list">
+        ${nodes.map(n => `<div class="mini-node"><span class="st st-${n.status}"></span>
+          <span class="st-text st-${n.status}">${esc(HW_STATUS[n.status] || n.status)}</span>
+          <span style="flex:1">${esc(n.id)} · ${esc(n.title)}</span>
+          <span class="hint">${esc(n.summary ? n.summary.slice(0, 46) : "")}</span></div>`).join("")}
+      </div>
+      ${res ? hwRunResultHtml(res) : ""}`;
+    const openBtn = $("#openProjectBtn");
+    if (openBtn && res && res.project_dir) openBtn.addEventListener("click", () => {
+      loadProject(res.project_dir).then(() => switchView("schematic"));
+    });
+  }
+
+  function hwRunResultHtml(res) {
+    const arts = res.artifacts || [];
+    return `
+      <h4 style="margin:12px 0 4px;font-size:0.82rem;">真实产物（${arts.filter(a => a.exists).length}/${arts.length}）</h4>
+      <div class="artifact-list">
+        ${arts.map(a => `<a class="artifact ${a.exists ? "" : "missing"}" href="/api/asset?file=${encodeURIComponent((res.project_dir || "") + "/" + a.path)}" target="_blank">${esc(a.name)}</a>`).join("")}
+      </div>
+      <div class="stat-row" style="margin-top:10px">
+        <div class="stat-pill"><b>${res.parts_count}</b> 器件</div>
+        <div class="stat-pill"><b>${res.nets_count}</b> 网络</div>
+        <div class="stat-pill"><b>${res.vias_count}</b> 过孔</div>
+        <div class="stat-pill"><b>¥${(res.cost || 0).toFixed(0)}</b> 单套估算</div>
+        <div class="stat-pill"><b>${res.min_gap_mm}</b> mm 最小间距</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn sm" id="openProjectBtn" type="button">在工作台打开该工程</button>
+        <button class="btn sm" id="gotoFlowBtn" type="button">在工作流视图查看 DAG</button>
+      </div>`;
+  }
+
+  // ---------- DAG 布局与绘制 ----------
+  function dagLayout(wf) {
+    const nodes = wf.nodes.map(n => ({ ...n }));
+    const byId = {}; nodes.forEach(n => byId[n.id] = n);
+    const level = {};
+    const calc = (n) => {
+      if (level[n.id] != null) return level[n.id];
+      level[n.id] = 1 + Math.max(-1, ...n.deps.map(d => byId[d] ? calc(byId[d]) : -1));
+      return level[n.id];
+    };
+    nodes.forEach(calc);
+    const rows = {};
+    nodes.forEach(n => { const l = level[n.id]; (rows[l] = rows[l] || []).push(n); });
+    const W = 196, H = 76, GX = 58, GY = 18;
+    Object.keys(rows).forEach(l => rows[l].forEach((n, i) => {
+      n.x = 12 + Number(l) * (W + GX);
+      n.y = 12 + i * (H + GY);
+      n.w = W; n.h = H;
+    }));
+    return { nodes, byId, edges: wf.edges, width: 12 + (Math.max(...Object.keys(rows).map(Number)) + 1) * (W + GX), height: 12 + Math.max(...Object.values(rows).map(a => a.length)) * (H + GY) };
+  }
+
+  function dagRender() {
+    const wf = HW.wf;
+    const svg = $("#dagCanvas");
+    if (!wf || !svg) return;
+    HW.layout = dagLayout(wf);
+    const NS = "http://www.w3.org/2000/svg";
+    svg.innerHTML = "";
+    const root = document.createElementNS(NS, "g");
+    root.setAttribute("id", "dagRoot");
+    svg.appendChild(root);
+
+    const defs = document.createElementNS(NS, "defs");
+    defs.innerHTML = `<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line)"/></marker>`;
+    svg.appendChild(defs);
+
+    const L = HW.layout;
+    L.edges.forEach(e => {
+      const a = L.byId[e.from], b = L.byId[e.to];
+      if (!a || !b) return;
+      const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", `M ${x1} ${y1} C ${x1 + 40} ${y1}, ${x2 - 40} ${y2}, ${x2} ${y2}`);
+      const crit = (HW.wf.critical_path || []).includes(e.from) && (HW.wf.critical_path || []).includes(e.to);
+      path.setAttribute("class", "dag-edge" + (crit ? " crit" : ""));
+      path.setAttribute("marker-end", "url(#arrow)");
+      root.appendChild(path);
+    });
+
+    L.nodes.forEach(n => {
+      const g = document.createElementNS(NS, "g");
+      g.setAttribute("class", "dag-node");
+      g.setAttribute("transform", `translate(${n.x},${n.y})`);
+      g.dataset.node = n.id;
+      const status = (HW.run && HW.run.nodes[n.id] && HW.run.nodes[n.id].status) || "pending";
+      const color = KIND_COLOR[n.kind] || "#5b8db8";
+      const fill = status === "running" ? "color-mix(in srgb, " + color + " 32%, var(--bg))" : "var(--bg-2)";
+      g.innerHTML = `
+        <rect width="${n.w}" height="${n.h}" rx="10" fill="${fill}" stroke="${color}" ${HW.selNode === n.id ? 'stroke-width="3"' : ""}></rect>
+        <rect width="6" height="${n.h}" rx="3" fill="${color}"></rect>
+        <text x="16" y="22" font-size="12.5" font-weight="600" fill="var(--text)">${esc(n.id)} · ${esc(n.title.slice(0, 12))}</text>
+        <text x="16" y="41" font-size="10.5" fill="var(--text-secondary)">${esc(KIND_NAME[n.kind] || n.kind)} · 依赖 ${esc(n.deps.join(",") || "无")}</text>
+        <text x="16" y="60" font-size="10.5" fill="var(--text-secondary)">${esc((status === "pending" ? "待运行 " + n.est + "s" : status))}${n.duration ? " · " + n.duration + "s" : ""}</text>
+        <circle cx="${n.w - 16}" cy="18" r="6" fill="${status === "done" ? "#2a9d8f" : status === "running" ? "#e69d26" : status === "failed" ? "#e05b5b" : status === "skipped" ? "#9aa4b2" : "var(--line)"}"></circle>
+        ${status === "running" ? `<circle cx="${n.w - 16}" cy="18" r="11" fill="none" stroke="#e69d26" stroke-width="2"><animate attributeName="r" values="8;14;8" dur="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="1.2s" repeatCount="indefinite"/></circle>` : ""}`;
+      g.addEventListener("click", () => { HW.selNode = n.id; dagRender(); hwRenderNodeDetail(); });
+      root.appendChild(g);
+    });
+    dagFit();
+  }
+
+  function dagPaint() { if (HW.wf) dagRender(); }
+
+  function dagApply() {
+    const root = $("#dagRoot");
+    if (root) root.setAttribute("transform", `translate(${HW.dag.tx},${HW.dag.ty}) scale(${HW.dag.scale})`);
+  }
+
+  function dagFit() {
+    const wrap = $(".dag-wrap");
+    const L = HW.layout;
+    if (!wrap || !L) return;
+    const sx = (wrap.clientWidth - 24) / L.width, sy = (wrap.clientHeight - 24) / L.height;
+    HW.dag.scale = Math.min(1.15, Math.max(0.16, Math.min(sx, sy)));
+    HW.dag.tx = 12; HW.dag.ty = 12;
+    dagApply();
+  }
+
+  function hwRenderNodeDetail() {
+    const box = $("#nodeDetailBody");
+    const id = HW.selNode;
+    const wfNode = HW.wf && HW.wf.nodes.find(n => n.id === id);
+    const runNode = HW.run && HW.run.nodes[id];
+    if (!wfNode) { box.innerHTML = '<div class="hint">点击左侧 DAG 中的任意节点查看详情。</div>'; return; }
+    const n = { ...wfNode, ...(runNode || {}) };
+    const metrics = n.metrics && Object.keys(n.metrics).length ? `
+      <h4 style="margin:10px 0 4px;font-size:0.8rem;">真实度量</h4>
+      <table class="metric-table">${Object.entries(n.metrics).map(([k, v]) =>
+      `<tr><td>${esc(k)}</td><td>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</td></tr>`).join("")}</table>` : "";
+    const logs = (n.logs || []).length ? `
+      <h4 style="margin:10px 0 4px;font-size:0.8rem;">执行日志</h4>
+      <div class="log-stream" style="max-height:160px">${n.logs.map(l => `<div class="log-line">${esc(l)}</div>`).join("")}</div>` : "";
+    box.innerHTML = `
+      <div class="run-head"><b>${esc(n.id)} · ${esc(n.title)}</b>
+        <span class="verdict-chip ${n.status === "done" ? "verdict-pass" : n.status === "failed" ? "verdict-hold" : ""}">${esc(n.status || "pending")}</span></div>
+      <p class="hint" style="margin:8px 0;font-size:0.78rem;">${esc(n.desc || "")}</p>
+      <table class="metric-table">
+        <tr><td>类型</td><td>${esc(KIND_NAME[n.kind] || n.kind)}</td></tr>
+        <tr><td>依赖</td><td>${esc((n.deps || []).join("、") || "无（入口节点）")}</td></tr>
+        <tr><td>预计耗时</td><td>${esc(n.est)} s</td></tr>
+        <tr><td>实际耗时</td><td>${n.duration != null ? esc(n.duration) + " s" : "—"}</td></tr>
+        <tr><td>产出</td><td>${esc((n.outputs || []).join("、") || "—")}</td></tr>
+      </table>
+      ${metrics}${logs}`;
+  }
+
+  // ---------- 模板与运行入口 ----------
+  async function hwLoadTemplates() {
+    try {
+      const data = await api("/api/hw/templates");
+      HW.templates = data.templates || [];
+      const sel = $("#flowTemplateSel");
+      sel.innerHTML = HW.templates.map(t => `<option value="${t.category_id}">${t.icon} ${esc(t.name)} · ${t.node_count} 节点</option>`).join("");
+      sel.addEventListener("change", () => hwSelectTemplate(sel.value));
+      if (HW.templates.length) hwSelectTemplate(HW.templates[0].category_id);
+    } catch (e) { /* 服务未就绪时静默 */ }
+  }
+
+  function hwSelectTemplate(categoryId) {
+    const t = HW.templates.find(x => x.category_id === categoryId);
+    if (!t) return;
+    HW.template = t; HW.wf = t.workflow;
+    $("#flowMeta").innerHTML = `
+      <div class="stat-pill"><b>${t.node_count}</b> 节点</div>
+      <div class="stat-pill"><b>${t.edge_count}</b> 依赖边</div>
+      <div class="stat-pill"><b>${t.estimated_seconds}s</b> 预计串行耗时</div>
+      <div class="stat-pill"><b>3</b> 路并行调度</div>
+      <div class="stat-pill">关键路径 <b>${esc(t.critical_path.join(" → "))}</b></div>`;
+    HW.selNode = null;
+    dagRender();
+    hwRenderNodeDetail();
+  }
+
+  async function hwFlowRun() {
+    const cat = HW.template ? HW.template.category_id : "sensor_hub";
+    const payload = { category_id: cat, params: HW.params && HW.params.name ? HW.params : {}, wish: $("#devWish") ? $("#devWish").value.trim() : "" };
+    try {
+      const data = await api("/api/hw/runs", { method: "POST", body: JSON.stringify(payload) });
+      HW.runId = data.run_id; HW.run = data.run;
+      HW.wf = data.run.workflow ? { ...(HW.wf || {}), edges: data.run.workflow.edges } : HW.wf;
+      dagRender();
+      hwLog(`▶ 运行工作流 run=${data.run_id}`);
+      hwOpenEvents(data.run_id);
+      $("#flowLog").querySelector(".hint")?.remove();
+    } catch (e) { toast("运行失败：" + e.message); }
+  }
+
+  async function hwFlowCancel() {
+    if (!HW.runId) { toast("当前没有运行中的工作流"); return; }
+    await api(`/api/hw/runs/${HW.runId}/cancel`, { method: "POST", body: "{}" });
+    hwLog("⛔ 已请求取消", "err");
+  }
+
+  function initHw() {
+    api("/api/hw/catalog").then(data => {
+      HW.categories = data.categories || [];
+      HW.cat = HW.categories[0];
+      hwRenderCategories();
+      hwRenderParamForm();
+      hwRenderSideEmpty();
+    }).catch(() => { });
+    hwLoadTemplates();
+    $("#devPreviewBtn")?.addEventListener("click", hwPreview);
+    $("#devRunBtn")?.addEventListener("click", hwRun);
+    $("#flowRunBtn")?.addEventListener("click", hwFlowRun);
+    $("#flowCancelBtn")?.addEventListener("click", hwFlowCancel);
+    $("#devWishChips")?.addEventListener("click", e => {
+      const b = e.target.closest(".chip"); if (!b) return;
+      $("#devWish").value = b.dataset.wish;
+    });
+    $("#dagZoomIn")?.addEventListener("click", () => { HW.dag.scale = Math.min(2, HW.dag.scale * 1.15); dagApply(); });
+    $("#dagZoomOut")?.addEventListener("click", () => { HW.dag.scale = Math.max(0.3, HW.dag.scale / 1.15); dagApply(); });
+    $("#dagFit")?.addEventListener("click", dagFit);
+    const wrap = $(".dag-wrap");
+    if (wrap) {
+      wrap.addEventListener("mousedown", e => { HW.dag.drag = true; HW.dag.lx = e.clientX; HW.dag.ly = e.clientY; });
+      window.addEventListener("mouseup", () => HW.dag.drag = false);
+      window.addEventListener("mousemove", e => {
+        if (!HW.dag.drag) return;
+        HW.dag.tx += e.clientX - HW.dag.lx; HW.dag.ty += e.clientY - HW.dag.ly;
+        HW.dag.lx = e.clientX; HW.dag.ly = e.clientY;
+        dagApply();
+      });
+      wrap.addEventListener("wheel", e => {
+        e.preventDefault();
+        HW.dag.scale = Math.max(0.3, Math.min(2, HW.dag.scale * (e.deltaY < 0 ? 1.1 : 0.9)));
+        dagApply();
+      }, { passive: false });
+    }
+    document.addEventListener("click", e => {
+      if (e.target && e.target.id === "gotoFlowBtn") switchView("flow");
+    });
+    hwLog("工作流引擎就绪：选择模板后点「▶ 运行工作流」。");
+  }
+
+  document.addEventListener("DOMContentLoaded", initHw);
 
   document.addEventListener("DOMContentLoaded", bootstrap);
 })();

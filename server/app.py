@@ -12,7 +12,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from . import __version__, ai_client, eda_bridge, parsers, project_scanner
+from . import __version__, ai_client, eda_bridge, hw_catalog, hw_generator, parsers, project_scanner, workflow_defs
+from .workflow_engine import RUNS_DIR as HW_RUNS_DIR, HardwareDevRun
 from .workflow_runner import RUNS_DIR, WorkflowRun
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -24,6 +25,7 @@ STATE: dict[str, Any] = {
     "active_project": str(SAMPLE_DIR),
     "allowed_roots": [str(REPO_ROOT), str(SAMPLE_DIR)],
     "runs": {},
+    "hw_runs": {},
     "scan_cache": None,
 }
 STATE_LOCK = threading.Lock()
@@ -198,6 +200,65 @@ class CopilotHandler(BaseHTTPRequestHandler):
                 run.unsubscribe(q)
             return
 
+        # ---- 任意硬件一键开发 / 工作流 ----
+        if route == "/api/hw/catalog":
+            return self._send_json({"ok": True, "categories": hw_catalog.get_categories()})
+
+        if route == "/api/hw/templates":
+            return self._send_json({"ok": True, "templates": workflow_defs.workflow_templates()})
+
+        if route == "/api/hw/runs":
+            with STATE_LOCK:
+                mem_runs = [r.snapshot() for r in STATE["hw_runs"].values()]
+            mem_ids = {r["id"] for r in mem_runs}
+            if HW_RUNS_DIR.exists():
+                for fp in sorted(HW_RUNS_DIR.glob("*.json"), reverse=True)[:20]:
+                    try:
+                        data = json.loads(fp.read_text(encoding="utf-8"))
+                        if data.get("id") not in mem_ids:
+                            mem_runs.append(data)
+                    except Exception:
+                        continue
+            mem_runs.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+            return self._send_json({"ok": True, "runs": mem_runs[:25]})
+
+        if route.startswith("/api/hw/runs/") and route.endswith("/events"):
+            run_id = route.split("/")[4]
+            with STATE_LOCK:
+                run = STATE["hw_runs"].get(run_id)
+            if not run:
+                return self._send_json({"ok": False, "error": "run not found"}, 404)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            q = run.subscribe()
+            try:
+                while True:
+                    try:
+                        ev = q.get(timeout=15)
+                        self.wfile.write(f"data: {json.dumps(ev, ensure_ascii=False)}\n\n".encode("utf-8"))
+                        self.wfile.flush()
+                        if ev.get("type") == "done":
+                            break
+                    except queue.Empty:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                run.unsubscribe(q)
+            return
+
+        if route.startswith("/api/hw/runs/"):
+            run_id = route.split("/")[4]
+            with STATE_LOCK:
+                run = STATE["hw_runs"].get(run_id)
+            if not run:
+                return self._send_json({"ok": False, "error": "run not found"}, 404)
+            return self._send_json({"ok": True, "run": run.snapshot()})
+
         # Static assets
         if route in ("/", "/index.html", "/web", "/web/", "/web/index.html"):
             return self._serve_file(WEB_ROOT / "index.html")
@@ -321,7 +382,82 @@ class CopilotHandler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": False, "error": "非法或不存在的文件路径"}, 403)
             return self._send_json({"ok": True, **eda_bridge.validate_esch2(p)})
 
+        # ---- 任意硬件一键开发 / 工作流 ----
+        if route == "/api/hw/plan":
+            category_id = str(body.get("category_id") or "").strip()
+            if category_id not in hw_catalog.CATEGORY_INDEX:
+                return self._send_json({"ok": False, "error": f"未知品类: {category_id}"}, 400)
+            params = body.get("params") or {}
+            wish = str(body.get("wish") or "").strip()
+            wf = workflow_defs.build_workflow(category_id, params, wish)
+            design = hw_catalog.build_design(category_id, params)
+            rules = design["rules"]
+            preview = {
+                "category": design["category"],
+                "board": design["board"],
+                "params": design["params"],
+                "parts_count": len(design["parts"]),
+                "nets_count": len(design["nets"]),
+                "blocks": design["blocks"],
+                "parts": [{"ref": p["ref"], "value": p["value"], "footprint": p["footprint"],
+                           "kind": p["kind"], "block": p["block"], "lcsc": p["lcsc"],
+                           "confidence": p["confidence"], "note": p["note"],
+                           "price": p["price"]} for p in design["parts"]],
+                "rules": rules,
+                "power_nets": sorted(n for n in design["nets"] if n in ("VIN", "VIN_F", "VIN_P", "5V", "3V3", "1V8", "GND")),
+                "risks": _plan_risks(design),
+            }
+            return self._send_json({"ok": True, "workflow": wf, "preview": preview})
+
+        if route == "/api/hw/runs":
+            category_id = str(body.get("category_id") or "").strip()
+            if category_id not in hw_catalog.CATEGORY_INDEX:
+                return self._send_json({"ok": False, "error": f"未知品类: {category_id}"}, 400)
+            params = body.get("params") or {}
+            wish = str(body.get("wish") or "").strip()
+            disabled = [str(x) for x in (body.get("disabled_nodes") or [])]
+            cfg = _merge_ai_cfg(body.get("ai"))
+            run = HardwareDevRun(category_id, params, wish, cfg, disabled_nodes=disabled)
+            with STATE_LOCK:
+                STATE["hw_runs"][run.id] = run
+                if run.builder and run.builder.out_dir not in STATE["allowed_roots"]:
+                    STATE["allowed_roots"].append(str(run.builder.out_dir))
+            threading.Thread(target=run.run, daemon=True).start()
+            return self._send_json({"ok": True, "run_id": run.id, "run": run.snapshot()}, 201)
+
+        if route.startswith("/api/hw/runs/") and route.endswith("/cancel"):
+            run_id = route.split("/")[4]
+            with STATE_LOCK:
+                run = STATE["hw_runs"].get(run_id)
+            if not run:
+                return self._send_json({"ok": False, "error": "run not found"}, 404)
+            run.cancel()
+            return self._send_json({"ok": True, "status": "cancelling"})
+
         return self._send_json({"ok": False, "error": f"not found: {route}"}, 404)
+
+
+def _plan_risks(design: dict[str, Any]) -> list[str]:
+    """从设计参数推导风险清单（供前端方案预览显示）。"""
+    risks: list[str] = []
+    rules = design["rules"]
+    p = design["params"]
+    if float(p.get("max_current", 1) or 1) >= 5:
+        risks.append(f"整板电流 {p['max_current']} A：功率走线需 ≥{rules['power_trace_width_mm']} mm 且建议 {rules['copper_weight_oz']} oz 铜厚")
+    if str(p.get("temp_grade", "")).startswith("车规"):
+        risks.append("车规级温度范围：需复核器件温漂、MLCC 直流偏置与焊点疲劳")
+    if p.get("impedance_control"):
+        risks.append("阻抗控制：USB/以太网差分 90Ω 需按叠层核算线宽线距并在 Gerber 备注")
+    if "以太网" in (p.get("interfaces") or []):
+        risks.append("以太网：需网络变压器中心抽头与 Bob-Smith 终端，注意 RJ45 屏蔽接地")
+    if design["category"]["id"] == "wireless":
+        risks.append("射频：天线净空区禁止铺铜与走线，外壳与电池需留出净空")
+    if design["category"]["id"] == "motor_driver":
+        risks.append("电机驱动：续流回路面积与采样电阻温升需实测复核")
+    if len(design["parts"]) > 30:
+        risks.append(f"器件数量 {len(design['parts'])}：建议分功能区复查装配与测试点覆盖")
+    risks.append("LCSC 料号为候选，投板前须逐项核对库存与封装")
+    return risks
 
 
 def _merge_ai_cfg(override: dict[str, Any] | None) -> dict[str, Any]:

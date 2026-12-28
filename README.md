@@ -1,8 +1,8 @@
 <div align="center">
 
-# PCB Copilot v2.0
+# PCB Copilot v3.0
 
-**可运行的 AI 全流程硬件工作台（一键式许愿项目）—— 支持任意工程、多厂商 AI API、实时进度、原理图 / 2D Gerber / 3D 装配交互预览**
+**可运行的 AI 全流程硬件工作台 —— 任意硬件「一句话 → 整套生产资料」一键开发、可视化 DAG 工作流、多厂商 AI API、实时进度、原理图 / 2D Gerber / 3D 装配交互预览**
 
 [![Runnable](https://img.shields.io/badge/Runtime-Python%203%20stdlib%20(Zero%20Deps)-30D158?style=flat-square)](#-一键启动可运行工作台)
 [![AI APIs](https://img.shields.io/badge/AI%20APIs-OpenAI%20%7C%20DeepSeek%20%7C%20Qwen%20%7C%20Claude%20%7C%20Gemini%20%7C%20Ollama-0A84FF?style=flat-square)](#多厂商-ai-api-接入)
@@ -28,6 +28,28 @@ cd pcb-copilot
 ```
 
 浏览器会自动打开 **`http://127.0.0.1:8787/`**，默认加载内置的通用示例工程 **[`samples/demo-sensor-board/`](samples/demo-sensor-board/)**（包含故意埋入的 `.esch2` `TEXT.strikeout` 缺失缺陷，启动后点一次 **「▶ 运行巡检」** 即可现场看到真实检出！）；同时自动探测本机上的 **Lab2350 V4.3.9**（也可在「设置」中输入**任意**本地 `.eprj3` / Gerber / STEP 工程目录！）。
+
+---
+
+## 任意硬件一键开发（v3.0 核心）
+
+**选品类 → 填参数 → 一句话需求 → 自动产出整套可投产资料**，全程本地确定性生成、每一步都可复核：
+
+| 环节 | 真实产出 |
+|---|---|
+| 品类 × 参数 | 10 类硬件（传感器采集 / 主控核心 / 电源 / 电机驱动 / 载板 / 人机 / 无线 / 仪器 DAQ / LED 驱动 / 自由定制）× 全参数化器件库、设计规则（线宽/铜厚/间距/阻抗/温升） |
+| 原理图 | **嘉立创 EDA Pro 真格式 `.esch2`**（`DEVICE`/`SYMBOL` 库文档 + `SCH_PAGE` 实例/连线），`lceda-pro format validate` **0 错误 0 警告** |
+| PCB 与布线 | 1mm 网格化布局 + **双层 A\* 布线器**（过孔换层、撕线重布、多顺序择优），10/10 品类全部布通 |
+| 校验门禁 | ERC 电气规则（上拉/去耦/差分/供电路径）+ CAM 实铜审计（开路/短路/最小间距均为**真实几何逐对计算**） |
+| 生产资料 | RS-274X Gerber（GKO/GTL/GBL/GTO）+ BOM（含 LCSC 候选料号与可信度）+ 贴片坐标 CPL + 3D 装配包络 + 制造说明 + `SHA256SUMS` |
+
+**可视化 DAG 工作流**：11 个基础节点 + 品类/接口专属节点，按依赖**并行调度**（3 路），支持禁用节点、取消、失败自动跳过、关键路径高亮；节点卡片上的每个数字都来自该节点真实产物。
+
+```text
+N1 需求解析 → N2 架构选型 → N3 电源树 ↘
+                                  N4 原理图 → N5 ERC → N6 布局 → N7 布线 DRC → N8 导出 → N9 3D → N10 打包 → N11 人工门禁(HOLD)
+                     品类节点 C1 ↗          接口节点 I1/I2/… ↗
+```
 
 ---
 

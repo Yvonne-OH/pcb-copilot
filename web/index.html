@@ -25,7 +25,9 @@
       </div>
 
       <nav class="segmented" aria-label="工作台视图">
-        <button class="seg-btn active" data-view="workbench">工作台</button>
+        <button class="seg-btn active" data-view="dev">一键开发</button>
+        <button class="seg-btn" data-view="flow">工作流</button>
+        <button class="seg-btn" data-view="workbench">工作台</button>
         <button class="seg-btn" data-view="schematic">原理图</button>
         <button class="seg-btn" data-view="pcb">PCB / Gerber</button>
         <button class="seg-btn" data-view="view3d">3D 视图</button>
@@ -59,7 +61,7 @@
     </div>
 
     <!-- ==================== VIEW 1: AI WORKBENCH & LIVE PROGRESS ==================== -->
-    <section id="view-workbench" class="view active">
+    <section id="view-workbench" class="view">
       <div class="wb-grid">
         <!-- Left: AI Copilot Chat -->
         <div class="panel chat-box">
@@ -124,6 +126,89 @@
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 0: ONE-CLICK HARDWARE DEV ==================== -->
+    <section id="view-dev" class="view active">
+      <div class="section-head">
+        <div>
+          <h2>任意硬件一键开发</h2>
+          <p>选品类 → 填参数 → 一句话需求 → 自动生成原理图（嘉立创真格式）/ PCB / Gerber / BOM / 3D 与生产资料包；每一步都可复核、可重跑。</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn sm" id="devPreviewBtn" type="button">生成方案预览</button>
+          <button class="btn primary sm" id="devRunBtn" type="button">▶ 一键开发</button>
+        </div>
+      </div>
+      <div class="dev-grid">
+        <div class="panel dev-form">
+          <div class="step">
+            <div class="step-head"><span class="step-no">1</span><h3>选择硬件品类</h3><span class="hint">10 类硬件 · 参数化器件库</span></div>
+            <div class="cat-grid" id="catGrid"></div>
+          </div>
+          <div class="step">
+            <div class="step-head"><span class="step-no">2</span><h3>设计参数</h3><span class="hint">决定器件选型与设计规则</span></div>
+            <div id="paramForm" class="param-form"></div>
+          </div>
+          <div class="step">
+            <div class="step-head"><span class="step-no">3</span><h3>一句话需求</h3><span class="hint">可选，用于 AI 规划与风险提示</span></div>
+            <textarea id="devWish" rows="3" placeholder="例如：室外温湿度采集，4 路 4-20mA 输入，RS485 上报，工业级温度，板宽不超过 60 mm"></textarea>
+            <div class="quick-chips" id="devWishChips">
+              <button class="chip" data-wish="工业级温湿度 + 4 路模拟输入，RS485 上报，板宽不超过 60 mm">采集板</button>
+              <button class="chip" data-wish="24V 输入、5V/3A 输出的降压电源板，纹波小于 50 mV">电源板</button>
+              <button class="chip" data-wish="两相步进电机驱动，2A 相电流，带电流采样与过流保护">电机驱动</button>
+              <button class="chip" data-wish="1.54 寸 IPS 屏 + 电容触摸的人机板，SPI 接口">人机板</button>
+            </div>
+          </div>
+        </div>
+        <div class="dev-side">
+          <div class="panel" id="devPreviewPanel">
+            <div class="panel-head"><h3>方案预览</h3><span class="hint">生成后可复核</span></div>
+            <div id="devPreviewBody"></div>
+          </div>
+          <div class="panel" id="devRunPanel">
+            <div class="panel-head"><h3>一键开发执行</h3><span class="hint">SSE 实时回报</span></div>
+            <div id="devRunBody"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 0b: WORKFLOW DAG ==================== -->
+    <section id="view-flow" class="view">
+      <div class="section-head">
+        <div>
+          <h2>工作流编排与实时执行</h2>
+          <p>可配置 DAG：节点按依赖<b>并行调度</b>（最多 3 路），支持禁用节点、取消、失败自动跳过；右侧实时展示每个节点的产物、度量与日志。</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="flowTemplateSel" class="sm"></select>
+          <button class="btn primary sm" id="flowRunBtn" type="button">▶ 运行工作流</button>
+          <button class="btn danger sm" id="flowCancelBtn" type="button">取消</button>
+        </div>
+      </div>
+      <div class="flow-meta" id="flowMeta"></div>
+      <div class="flow-grid">
+        <div class="panel dag-panel">
+          <div class="dag-toolbar">
+            <span class="hint">拖拽平移 · 滚轮缩放 · 点击节点查看详情</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn sm" id="dagZoomOut" type="button">−</button>
+              <button class="btn sm" id="dagZoomIn" type="button">＋</button>
+              <button class="btn sm" id="dagFit" type="button">适配</button>
+            </div>
+          </div>
+          <div class="dag-wrap"><svg id="dagCanvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        </div>
+        <div class="panel node-detail" id="nodeDetail">
+          <h3>节点详情</h3>
+          <div id="nodeDetailBody" class="hint">点击左侧 DAG 中的任意节点，查看它的依赖、产出、真实度量与执行日志。</div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <h3>实时日志流</h3>
+        <div class="log-stream" id="flowLog"><div class="hint">运行工作流后，这里按时间顺序流式输出每个节点的日志。</div></div>
       </div>
     </section>
 

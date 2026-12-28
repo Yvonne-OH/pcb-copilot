@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import os
 import pathlib
 import queue
 import shutil
@@ -18,7 +19,7 @@ from typing import Any
 from . import ai_client, eda_bridge, project_scanner
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-RUNS_DIR = pathlib.Path.home() / ".pcb-copilot" / "runs"
+RUNS_DIR = pathlib.Path(os.environ.get("PCB_COPILOT_HOME") or (pathlib.Path.home() / ".pcb-copilot")) / "runs"
 
 
 def _sha256_file(path: pathlib.Path) -> str:
