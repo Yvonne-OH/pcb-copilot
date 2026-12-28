@@ -42,6 +42,7 @@
     toast._t = setTimeout(() => el.classList.remove("show"), 2200);
   }
 
+  window.addEventListener("bom-export", event => toast(event.detail));
   function copyText(t, label = "已复制") {
     navigator.clipboard?.writeText(t).then(() => toast(label)).catch(() => {
       const ta = document.createElement("textarea");
@@ -145,6 +146,7 @@
       if (!scan.ok) throw new Error(scan.error || "扫描失败");
       applyScan(scan);
       toast(`已加载工程：${scan.name}`);
+      return scan;
     } catch (err) {
       toast(`加载失败：${err.message}`);
     }
@@ -153,6 +155,12 @@
   function applyScan(scan) {
     state.scan = scan;
     state.activeProject = scan.root;
+    const projects = $("#quickProjectSelect");
+    if (![...projects.options].some(o => o.value === scan.root)) {
+      projects.add(new Option(scan.name, scan.root));
+    }
+    projects.value = scan.root;
+    window.loadBom(scan);
     $("#topProjectSub").textContent = scan.name;
     $("#activeProjBadge").textContent = scan.name;
     $("#projectPathInput").value = scan.root;
@@ -1072,6 +1080,9 @@
           <span class="hint">${esc(n.summary ? n.summary.slice(0, 46) : "")}</span></div>`).join("")}
       </div>
       ${res ? hwRunResultHtml(res) : ""}`;
+    $("#openCostBtn")?.addEventListener("click", async () => {
+      if (res?.project_dir && await loadProject(res.project_dir)) switchView("bom");
+    });
     const openBtn = $("#openProjectBtn");
     if (openBtn && res && res.project_dir) openBtn.addEventListener("click", () => {
       loadProject(res.project_dir).then(() => switchView("schematic"));
@@ -1089,11 +1100,12 @@
         <div class="stat-pill"><b>${res.parts_count}</b> 器件</div>
         <div class="stat-pill"><b>${res.nets_count}</b> 网络</div>
         <div class="stat-pill"><b>${res.vias_count}</b> 过孔</div>
-        <div class="stat-pill"><b>¥${(res.cost || 0).toFixed(0)}</b> 单套估算</div>
+        <div class="stat-pill"><b>¥${(res.cost || 0).toFixed(2)}</b> 含 PCB 与贴装估算</div>
         <div class="stat-pill"><b>${res.min_gap_mm}</b> mm 最小间距</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="btn sm" id="openProjectBtn" type="button">在工作台打开该工程</button>
+        <button class="btn sm" id="openCostBtn" type="button">核算成本与导出 BOM</button>
         <button class="btn sm" id="gotoFlowBtn" type="button">在工作流视图查看 DAG</button>
       </div>`;
   }

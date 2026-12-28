@@ -31,6 +31,7 @@
         <button class="seg-btn" data-view="schematic">原理图</button>
         <button class="seg-btn" data-view="pcb">PCB / Gerber</button>
         <button class="seg-btn" data-view="view3d">3D 视图</button>
+        <button class="seg-btn" data-view="bom">BOM 成本</button>
         <button class="seg-btn" data-view="knowledge">经验与技能</button>
         <button class="seg-btn" data-view="settings">设置</button>
       </nav>
@@ -61,6 +62,38 @@
     </div>
 
     <!-- ==================== VIEW 1: AI WORKBENCH & LIVE PROGRESS ==================== -->
+    <section id="view-bom" class="view">
+      <div class="panel">
+        <div class="bom-controls">
+          <h2>BOM 与成本核算</h2>
+          <select id="bomSource" aria-label="BOM 来源"></select>
+          <button id="bomCsv" class="btn primary">导出 BOM · CSV</button>
+          <button id="bomJson" class="btn">导出核算 · JSON</button>
+        </div>
+        <p id="bomMessage" role="status">请加载工程</p>
+        <div id="bomBody" hidden>
+          <div class="bom-controls">
+            <select id="bomPlan" aria-label="采购方案">
+              <option>A · 混合采购</option><option>B · 集中采购</option><option>C · ADI 原装</option>
+            </select>
+            <label>生产套数 <input id="bomCount" type="number" min="1" max="100000" step="1" value="1" required></label>
+            <select id="bomBoard" aria-label="板卡范围"></select>
+            <input id="bomQuery" type="search" placeholder="搜索位号、物料或料号" aria-label="搜索物料">
+            <label><input id="bomMissing" type="checkbox"> 仅看缺价</label>
+            <button class="btn sm" id="bomReset">还原单价</button>
+          </div>
+          <div id="bomStats" aria-live="polite"></div>
+          <div id="bomBar"></div>
+          <div id="bomLegend"></div>
+          <div class="bom-scroll">
+            <table><thead><tr><th>板卡</th><th>位号</th><th>物料 / 封装</th><th>料号</th><th>单套</th><th>总数</th><th>单价（元）</th><th>批量小计</th></tr></thead>
+              <tbody id="bomRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="view-workbench" class="view">
       <div class="wb-grid">
         <!-- Left: AI Copilot Chat -->
@@ -446,6 +479,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="data.js"></script>
+  <script src="bom.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

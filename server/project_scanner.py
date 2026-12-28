@@ -44,19 +44,40 @@ def _gerber_role(p: pathlib.Path) -> str:
     return mapping.get(ext, "other")
 
 
-def _parse_bom(path: pathlib.Path, limit: int = 100) -> dict[str, Any]:
+def _parse_bom(path: pathlib.Path) -> dict[str, Any]:
     rows: list[dict[str, str]] = []
     try:
         with path.open(encoding="utf-8-sig", errors="replace") as f:
             reader = csv.DictReader(f)
             headers = list(reader.fieldnames or [])
             for row in reader:
-                if len(rows) >= limit:
-                    break
+                if None in row:
+                    raise ValueError(f"第 {reader.line_num} 行列数过多，请检查含逗号的位号或重新生成 BOM")
                 rows.append({k: str(v or "") for k, v in row.items()})
         return {"file": str(path), "name": path.name, "headers": headers, "row_count": len(rows), "rows": rows}
     except Exception as exc:
         return {"file": str(path), "name": path.name, "error": str(exc), "rows": []}
+
+
+def _cost_snapshot(path: pathlib.Path) -> dict[str, Any]:
+    """Read the Lab2350 report's embedded JSON as data, never execute HTML."""
+    try:
+        html = path.read_text(encoding="utf-8")
+        rows, _ = json.JSONDecoder().raw_decode(html.split(",rows=", 1)[1].lstrip())
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("缺少报价行")
+        for row in rows:
+            if not isinstance(row, list) or len(row) != 17 or type(row[6]) is not int or row[6] < 1:
+                raise ValueError("不支持的报价行")
+            for col in (10, 12, 14):
+                price = row[col]
+                if price is None and row[col + 1] is None:
+                    continue
+                if type(price) is not int or price < 0 or price * row[6] != row[col + 1]:
+                    raise ValueError("报价与小计不一致")
+        return {"name": path.name, "kind": "lab2350", "rows": rows, "row_count": len(rows)}
+    except (ValueError, IndexError, OSError) as exc:
+        return {"name": path.name, "rows": [], "row_count": 0, "error": str(exc)}
 
 
 def scan_project(project_dir: str | pathlib.Path) -> dict[str, Any]:
@@ -122,7 +143,15 @@ def scan_project(project_dir: str | pathlib.Path) -> dict[str, Any]:
     # Build 3D scene from real assembly_collision.json + ports.json, or fallback to GKO bbox
     scene_3d = _build_scene_3d(collision_files[0] if collision_files else None, port_files[0] if port_files else None, primary_gerbers.get("outline"), boards)
 
-    bom_data = _parse_bom(boms[0]) if boms else None
+    reports = [p for p in files if p.name.endswith("_项目总览与BOM成本.html")]
+    sources = []
+    for path in reports + boms:
+        if root not in path.resolve().parents:
+            continue
+        source = _cost_snapshot(path) if path in reports else _parse_bom(path)
+        source["rel"] = str(path.relative_to(root))
+        sources.append(source)
+    bom_data = next((item for item in sources if item.get("rows")), None)
 
     def rel_item(p: pathlib.Path) -> dict[str, Any]:
         return {
@@ -159,6 +188,7 @@ def scan_project(project_dir: str | pathlib.Path) -> dict[str, Any]:
         "cam_audit": cam_data,
         "cam_audit_path": str(cam_audits[0]) if cam_audits else None,
         "bom": bom_data,
+        "bom_sources": sources,
         "scene_3d": scene_3d,
     }
 

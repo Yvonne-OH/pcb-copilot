@@ -848,3 +848,36 @@ hr.hairline { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
 .rr-txt b { display: block; font-size: 0.8rem; letter-spacing: -0.012em; }
 .rr-txt span { display: block; font-size: 0.69rem; color: var(--text-muted); }
 .rr-sel { min-width: 240px; max-width: 340px; min-height: 30px; font-size: 0.76rem; }
+
+/* BOM pricing and procurement */
+.bom-controls, #bomLegend { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.bom-controls h2 { font-size:1.28rem; margin-right:auto; }
+.bom-controls select { width:auto; max-width:min(410px,100%); }
+#view-bom input[type=number] { width:100px; }
+#bomQuery { width:210px; }
+#view-bom label, #bomMessage, #bomLegend { font-size:.82rem; color:var(--text-secondary); }
+#bomMessage { margin:14px 0; line-height:1.65; }
+#bomStats { display:grid; grid-template-columns:repeat(auto-fit,minmax(154px,1fr)); gap:12px; margin:18px 0; }
+#bomStats div { padding:16px; border:1px solid var(--line); background:var(--bg-subtle); border-radius:14px; font-size:.82rem; color:var(--text-secondary); }
+#bomStats strong { display:block; margin-top:7px; font:600 clamp(17px,2vw,28px) var(--font-mono); color:var(--text); overflow-wrap:anywhere; }
+#bomStats div:first-child strong { color:var(--green); }
+#bomStats div:last-child strong, #bomRows input:placeholder-shown { color:var(--copper); border-color:var(--copper); }
+#bomBar { display:flex; height:9px; border-radius:6px; overflow:hidden; background:var(--bg-subtle); }
+#bomLegend { margin:12px 0 16px; gap:20px; }
+#bomLegend span { padding-left:8px; border-left:4px solid; }
+.bom-scroll { max-height:56vh; overflow:auto; }
+.bom-scroll table { width:100%; border-collapse:collapse; font-size:.83rem; font-variant-numeric:tabular-nums; }
+.bom-scroll th { position:sticky; top:0; background:var(--bg-elevated); text-align:left; z-index:1; }
+.bom-scroll th, .bom-scroll td { padding:10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+.bom-scroll td:nth-child(2), .bom-scroll td:nth-child(3) { max-width:270px; white-space:normal; overflow-wrap:anywhere; }
+.bom-scroll small { display:block; margin-top:4px; color:var(--text-muted); }
+.bom-scroll tr:hover { background:var(--bg-subtle); }
+#view-bom input:not([type=checkbox]) {
+  border:1px solid var(--line-strong); border-radius:9px; color:var(--text);
+  background:var(--bg-subtle); font:inherit; padding:8px 10px;
+}
+#view-bom input:focus-visible { outline:2px solid var(--focus-ring); }
+#view-bom input[type=number]:placeholder-shown { border-color:var(--copper); }
+#view-bom input::placeholder { color:var(--text-muted); }
+#view-bom [hidden] { display:none; }
+#view-bom button:disabled { opacity:.5; cursor:not-allowed; }

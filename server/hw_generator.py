@@ -15,7 +15,9 @@
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import json
 import math
@@ -928,7 +930,7 @@ def write_bom(out_dir: pathlib.Path, design: dict[str, Any]) -> dict[str, Any]:
     rows = []
     total = 0.0
     for (value, fp), g in sorted(groups.items(), key=lambda kv: kv[1]["refs"][0]):
-        sub = round(g["price"] * g["qty"], 2)
+        sub = float((Decimal(str(g["price"])) * g["qty"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         total += sub
         rows.append({
             "Designator": ",".join(g["refs"]),
@@ -941,11 +943,12 @@ def write_bom(out_dir: pathlib.Path, design: dict[str, Any]) -> dict[str, Any]:
             "料号可信度": {"known": "公开常见", "candidate": "候选待核", "none": "需人工选型"}[g["confidence"]],
             "Note": g["note"] or g["kind"],
         })
-    csv_lines = ["Designator,Value,Footprint,Qty,UnitPrice_CNY,SubTotal_CNY,LCSC_候选,料号可信度,Note"]
-    for r in rows:
-        csv_lines.append(",".join(str(r[k]) for k in ("Designator", "Value", "Footprint", "Qty", "UnitPrice_CNY",
-                                                      "SubTotal_CNY", "LCSC_候选", "料号可信度", "Note")))
-    (bdir / "BOM.csv").write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
+    fields = ("Designator", "Value", "Footprint", "Qty", "UnitPrice_CNY",
+              "SubTotal_CNY", "LCSC_候选", "料号可信度", "Note")
+    with (bdir / "BOM.csv").open("w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
     cost = {
         "currency": "CNY",
         "line_count": len(rows),
