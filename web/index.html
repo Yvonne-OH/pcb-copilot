@@ -370,7 +370,11 @@
     <!-- ==================== VIEW 6: SETTINGS & SUBMISSION ==================== -->
     <section id="view-settings" class="view">
       <div class="grid-2" style="margin-bottom:14px;">
-        <div class="panel">
+            <div class="panel" id="routerPanel" style="margin-bottom:14px;">
+            <div class="panel-head"><h3>模型路由 · 按专家分配模型</h3><span class="hint">每个专家可各用各的 API 与模型</span></div>
+            <div id="routerBody"></div>
+          </div>
+      <div class="panel">
           <h3 style="margin:0 0 10px;font-size:0.98rem;">1. 任意硬件工程目录接入</h3>
           <div class="form-row">
             <label for="projectPathInput">本地工程路径（含 <code>.eprj3</code> / Gerber / PDF / STEP 均可）</label>

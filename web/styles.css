@@ -834,3 +834,17 @@ td:first-child { color: var(--text); }
 /* 视图内的小节标题 */
 .panel > h3:first-child, .panel > h4:first-child { margin-top: 0; }
 hr.hairline { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
+
+/* 模型路由行 */
+.router-row {
+  display: flex; align-items: center; gap: 11px; padding: 10px 12px; margin-bottom: 6px;
+  background: var(--bg-card); background-image: var(--sheen);
+  border: 1px solid var(--line); border-radius: 12px;
+}
+.router-row:hover { border-color: var(--line-strong); }
+.rr-ic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(145deg, var(--copper-soft), transparent); color: var(--copper); }
+.rr-txt { flex: 1; min-width: 0; }
+.rr-txt b { display: block; font-size: 0.8rem; letter-spacing: -0.012em; }
+.rr-txt span { display: block; font-size: 0.69rem; color: var(--text-muted); }
+.rr-sel { min-width: 240px; max-width: 340px; min-height: 30px; font-size: 0.76rem; }

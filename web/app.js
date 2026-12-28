@@ -76,7 +76,7 @@
       document.documentElement.setAttribute("data-theme", e.matches ? "light" : "dark");
       update();
     });
-    $("#themeToggle").addEventListener("click", () => {
+    $("#themeToggle")?.addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem("pcb_copilot_theme", next);
@@ -416,8 +416,8 @@
       state.pcbView.scale = next;
       drawPcb();
     }, { passive: false });
-    $("#pcbFitBtn").addEventListener("click", fitPcb);
-    $("#pcbReloadBtn").addEventListener("click", () => state.scan && loadGerberLayers(state.scan));
+    $("#pcbFitBtn")?.addEventListener("click", fitPcb);
+    $("#pcbReloadBtn")?.addEventListener("click", () => state.scan && loadGerberLayers(state.scan));
   }
 
   // Zero-dependency 3D Orbit & Explode Stackup Viewer
@@ -535,14 +535,14 @@
       state.v3d.zoom = Math.max(0.45, Math.min(3.5, state.v3d.zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
       draw3d();
     }, { passive: false });
-    $("#explodeRange").addEventListener("input", (e) => {
+    $("#explodeRange")?.addEventListener("input", (e) => {
       state.v3d.explode = Number(e.target.value) / 100;
       $("#explodeVal").textContent = `${e.target.value}%`;
       draw3d();
     });
-    $("#wireframeToggle").addEventListener("change", (e) => { state.v3d.wireframe = e.target.checked; draw3d(); });
-    $("#v3dResetBtn").addEventListener("click", () => { state.v3d.yaw = 0.66; state.v3d.pitch = 0.46; state.v3d.zoom = 1.0; draw3d(); });
-    $("#v3dSpinBtn").addEventListener("click", () => {
+    $("#wireframeToggle")?.addEventListener("change", (e) => { state.v3d.wireframe = e.target.checked; draw3d(); });
+    $("#v3dResetBtn")?.addEventListener("click", () => { state.v3d.yaw = 0.66; state.v3d.pitch = 0.46; state.v3d.zoom = 1.0; draw3d(); });
+    $("#v3dSpinBtn")?.addEventListener("click", () => {
       state.v3d.spin = !state.v3d.spin;
       $("#v3dSpinBtn").textContent = state.v3d.spin ? "停止旋转" : "自动旋转";
       const loop = () => {
@@ -685,7 +685,7 @@
         </article>`).join("");
     };
     drawExp();
-    $("#expSearch").addEventListener("input", e => drawExp(e.target.value));
+    $("#expSearch")?.addEventListener("input", e => drawExp(e.target.value));
 
     const list = $("#skillFileList");
     list.innerHTML = D.skillFiles.map((f, i) => `<button class="file-btn ${i===0?'active':''}" data-i="${i}">${f.path.split("/").slice(-2).join("/")}</button>`).join("");
@@ -696,8 +696,8 @@
       $("#skillFileView").textContent = D.skillFiles[i].content;
     };
     list.addEventListener("click", e => { const b = e.target.closest(".file-btn"); if (b) showSkill(Number(b.dataset.i)); });
-    $("#copySkillBtn").addEventListener("click", () => copyText(D.skillFiles[state.activeSkillIdx].content, "已复制文件"));
-    $("#copyInstallCmd").addEventListener("click", () => copyText("cp -R skills/pcb-copilot-lceda ~/.agents/skills/", "已复制安装命令"));
+    $("#copySkillBtn")?.addEventListener("click", () => copyText(D.skillFiles[state.activeSkillIdx].content, "已复制文件"));
+    $("#copyInstallCmd")?.addEventListener("click", () => copyText("cp -R skills/pcb-copilot-lceda ~/.agents/skills/", "已复制安装命令"));
     showSkill(0);
 
     const fullSub = D.submissionSections.map(s => `${s.title}：\n${s.body}`).join("\n\n");
@@ -725,34 +725,33 @@
 
   async function bootstrap() {
     initTheme();
-    renderStageCards();
-    renderKnowledge();
-    initPcbEvents();
-    init3dEvents();
-    bindLightbox();
+    // 逐个容错：任何模块抛错都不能阻断视图切换等核心绑定
+    [renderStageCards, renderKnowledge, initPcbEvents, init3dEvents, bindLightbox].forEach(fn => {
+      try { fn(); } catch (e) { console.warn("[init]", fn.name, e); }
+    });
 
     $$(".seg-btn").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
-    $("#lightbox").addEventListener("click", e => { if (e.target.id === "lightbox" || e.target.id === "lightboxClose") $("#lightbox").classList.remove("open"); });
+    $("#lightbox")?.addEventListener("click", e => { if (e.target.id === "lightbox" || e.target.id === "lightboxClose") $("#lightbox").classList.remove("open"); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") $("#lightbox").classList.remove("open"); });
 
-    $("#gotoAiSettings").addEventListener("click", () => switchView("settings"));
-    $("#sendChatBtn").addEventListener("click", sendChat);
-    $("#wishInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
-    $("#runWorkflowBtn").addEventListener("click", () => startWorkflowRun());
-    $("#quickRunBtn").addEventListener("click", () => { switchView("workbench"); startWorkflowRun(); });
-    $("#refreshRunsBtn").addEventListener("click", refreshRuns);
-    $("#quickWishChips").addEventListener("click", e => {
+    $("#gotoAiSettings")?.addEventListener("click", () => switchView("settings"));
+    $("#sendChatBtn")?.addEventListener("click", sendChat);
+    $("#wishInput")?.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+    $("#runWorkflowBtn")?.addEventListener("click", () => startWorkflowRun());
+    $("#quickRunBtn")?.addEventListener("click", () => { switchView("workbench"); startWorkflowRun(); });
+    $("#refreshRunsBtn")?.addEventListener("click", refreshRuns);
+    $("#quickWishChips")?.addEventListener("click", e => {
       const b = e.target.closest(".chip");
       if (b) { $("#wishInput").value = b.dataset.wish; }
     });
 
-    $("#aiProvider").addEventListener("change", () => {
+    $("#aiProvider")?.addEventListener("change", () => {
       const p = state.presets[$("#aiProvider").value];
       if (p) { $("#aiBaseUrl").value = p.base_url; $("#aiModel").value = p.model; }
       updateAiStatusLabel();
     });
 
-    $("#saveAiBtn").addEventListener("click", async () => {
+    $("#saveAiBtn")?.addEventListener("click", async () => {
       if (!state.serverMode) return toast("请先启动本地后端 ./start.sh");
       const cfg = getInlineAiCfg();
       try {
@@ -765,7 +764,7 @@
       } catch (e) { toast(e.message); }
     });
 
-    $("#testAiBtn").addEventListener("click", async () => {
+    $("#testAiBtn")?.addEventListener("click", async () => {
       if (!state.serverMode) return toast("请先启动本地后端 ./start.sh");
       $("#aiTestResult").textContent = "测试中…";
       try {
@@ -778,10 +777,10 @@
       }
     });
 
-    $("#loadProjectBtn").addEventListener("click", () => loadProject($("#projectPathInput").value.trim()));
-    $("#rescanBtn").addEventListener("click", () => state.activeProject && loadProject(state.activeProject));
-    $("#edaRefreshBtn").addEventListener("click", async () => renderEdaDoctor(await api("/api/eda/doctor")));
-    $("#edaCloseCliBtn").addEventListener("click", async () => {
+    $("#loadProjectBtn")?.addEventListener("click", () => loadProject($("#projectPathInput").value.trim()));
+    $("#rescanBtn")?.addEventListener("click", () => state.activeProject && loadProject(state.activeProject));
+    $("#edaRefreshBtn")?.addEventListener("click", async () => renderEdaDoctor(await api("/api/eda/doctor")));
+    $("#edaCloseCliBtn")?.addEventListener("click", async () => {
       const r = await api("/api/eda/close-cli", { method: "POST", body: "{}" });
       toast(`已清理 ${(r.closed || []).length} 个 CLI 会话`);
       renderEdaDoctor(await api("/api/eda/doctor"));
@@ -810,7 +809,7 @@
       psel.innerHTML = known.map(p => `<option value="${p.path}">${p.label}</option>`).join("");
       psel.value = health.active_project;
       psel.addEventListener("change", () => loadProject(psel.value));
-      $("#loadSampleBtn").addEventListener("click", () => known[0] && loadProject(known[0].path));
+      $("#loadSampleBtn")?.addEventListener("click", () => known[0] && loadProject(known[0].path));
 
       await loadProject(health.active_project);
       await refreshRuns();
@@ -1101,6 +1100,7 @@
 
   // ---------- DAG 布局与绘制 ----------
   function dagLayout(wf) {
+    // 拓扑层级 + 按画布宽高比折行：节点保持可读尺寸、铺满画布（而非缩成一条细带）
     const nodes = wf.nodes.map(n => ({ ...n }));
     const byId = {}; nodes.forEach(n => byId[n.id] = n);
     const level = {};
@@ -1110,15 +1110,28 @@
       return level[n.id];
     };
     nodes.forEach(calc);
-    const rows = {};
-    nodes.forEach(n => { const l = level[n.id]; (rows[l] = rows[l] || []).push(n); });
-    const W = 208, H = 88, GX = 54, GY = 22;
-    Object.keys(rows).forEach(l => rows[l].forEach((n, i) => {
-      n.x = 12 + Number(l) * (W + GX);
-      n.y = 12 + i * (H + GY);
-      n.w = W; n.h = H;
-    }));
-    return { nodes, byId, edges: wf.edges, width: 12 + (Math.max(...Object.keys(rows).map(Number)) + 1) * (W + GX), height: 12 + Math.max(...Object.values(rows).map(a => a.length)) * (H + GY) };
+    const maxLevel = Math.max(...Object.values(level));
+    const levels = {};
+    nodes.forEach(n => { (levels[level[n.id]] = levels[level[n.id]] || []).push(n); });
+    const W = 212, H = 90, GX = 56, GY = 22, ROW_GAP = 64;
+    const wrap = document.querySelector(".dag-wrap");
+    const ar = (wrap && wrap.clientWidth > 200 && wrap.clientHeight > 200) ? wrap.clientWidth / wrap.clientHeight : 2.1;
+    const perRow = Math.max(2, Math.min(4, Math.max(...Object.values(levels).map(a => a.length))));
+    const lpr = Math.max(3, Math.min(6, Math.round(Math.sqrt((maxLevel + 1) * ar * 1.35))));
+    let width = 0, height = 0;
+    const rowSpan = perRow * (H + GY) + ROW_GAP;
+    for (let li = 0; li <= maxLevel; li++) {
+      const arr = levels[li] || [];
+      const row = Math.floor(li / lpr), col = li % lpr;
+      arr.forEach((n, i) => {
+        n.x = 16 + col * (W + GX);
+        n.y = 16 + row * rowSpan + i * (H + GY);
+        n.w = W; n.h = H;
+        width = Math.max(width, n.x + W);
+        height = Math.max(height, n.y + H);
+      });
+    }
+    return { nodes, byId, edges: wf.edges, width: width + 16, height: height + 16 };
   }
 
   function dagRender() {
@@ -1197,10 +1210,10 @@
     const wrap = $(".dag-wrap");
     const L = HW.layout;
     if (!wrap || !L) return;
-    const sx = (wrap.clientWidth - 24) / L.width, sy = (wrap.clientHeight - 24) / L.height;
-    HW.dag.scale = Math.min(1.15, Math.max(0.16, Math.min(sx, sy)));
-    // 垂直居中，避免节点挤在顶部留下大片空白
-    HW.dag.tx = 12;
+    const sx = (wrap.clientWidth - 32) / L.width, sy = (wrap.clientHeight - 32) / L.height;
+    HW.dag.scale = Math.min(1.25, Math.max(0.3, Math.min(sx, sy)));
+    // 双轴居中铺满
+    HW.dag.tx = Math.max(12, (wrap.clientWidth - L.width * HW.dag.scale) / 2);
     HW.dag.ty = Math.max(12, (wrap.clientHeight - L.height * HW.dag.scale) / 2);
     dagApply();
   }
@@ -1242,7 +1255,8 @@
       sel.innerHTML = HW.templates.map(t => `<option value="${t.category_id}">${t.icon} ${esc(t.name)} · ${t.node_count} 节点</option>`).join("");
       sel.addEventListener("change", () => hwSelectTemplate(sel.value));
       if (HW.templates.length) hwSelectTemplate(HW.templates[0].category_id);
-      hwRenderSideEmpty();
+      try { hwRenderSideEmpty(); } catch (e) { console.warn("[init]", e); }
+      try { hwRenderRouter(); } catch (e) { console.warn("[router]", e); }
     } catch (e) { /* 服务未就绪时静默 */ }
   }
 
@@ -1282,12 +1296,13 @@
   }
 
   function initHw() {
-    api("/api/hw/catalog").then(data => {
+    api("/api/hw/catalog").then(async data => {
+      try { const h = await api("/api/health"); HW.presets = h.presets || {}; } catch (e) { HW.presets = {}; }
       HW.categories = data.categories || [];
       HW.cat = HW.categories[0];
       hwRenderCategories();
       hwRenderParamForm();
-      hwRenderSideEmpty();
+      try { hwRenderSideEmpty(); hwRenderRouter(); } catch (e) { console.warn("[init]", e); }
     }).catch(() => { });
     hwLoadTemplates();
     $("#devPreviewBtn")?.addEventListener("click", hwPreview);
@@ -1321,6 +1336,48 @@
       if (e.target && e.target.id === "gotoFlowBtn") switchView("flow");
     });
     hwLog("工作流引擎就绪：选择模板后点「▶ 运行工作流」。");
+  }
+
+  // ---------- 模型路由：按专家分配模型 ----------
+  const ROUTER_ROLES = [
+    { id: "architect", name: "系统架构师", desc: "顶层方案 · 芯片选型 · 风险评估", m: ["o3", "claude-sonnet-4-6", "deepseek-chat", "glm-4.7"] },
+    { id: "schematic", name: "原理图专家", desc: "网络表生成 · ERC · 电气规则", m: ["deepseek-chat", "qwen3-max", "kimi-k2.6", "gpt-5.2"] },
+    { id: "layout", name: "PCB 布局专家", desc: "叠层 · 布局 · 阻抗与 DFM", m: ["claude-sonnet-4-6", "gpt-5.2", "glm-4.7"] },
+    { id: "router", name: "布线专家", desc: "布线策略 · 等长 · 串扰与过孔", m: ["deepseek-chat", "kimi-k2.6", "qwen3-max"] },
+    { id: "cam", name: "CAM / DFM 审核", desc: "Gerber 审核 · 间距 · 工艺", m: ["gemini-3.1-pro", "deepseek-chat", "gpt-5.2"] },
+    { id: "bom", name: "BOM 与成本", desc: "选型替代 · 库存 · 成本", m: ["qwen3-max", "deepseek-chat", "grok-4.20"] },
+  ];
+  let ROUTES = {};
+  try { ROUTES = JSON.parse(localStorage.getItem("pcb_copilot_router") || "{}"); } catch (e) { ROUTES = {}; }
+  function hwRouteOptions() {
+    const seen = new Set(), out = [];
+    Object.entries(HW.presets || {}).forEach(([pid, pr]) => {
+      const models = (pr.models && pr.models.length ? pr.models : [pr.model]).filter(Boolean);
+      models.forEach(m => { const key = pid + "::" + m; if (!seen.has(key)) { seen.add(key); out.push({ key, label: (pr.name || pid) + " · " + m, pid, m }); } });
+    });
+    return out;
+  }
+  function hwRenderRouter() {
+    const box = $("#routerBody"); if (!box) return;
+    const panel = $("#routerPanel"); if (panel) panel.hidden = false;
+    const opts = hwRouteOptions();
+    if (!opts.length) { box.innerHTML = '<div class="hint">正在载入 API 预设…</div>'; setTimeout(hwRenderRouter, 600); return; }
+    box.innerHTML = ROUTER_ROLES.map(role => {
+      const used = Object.entries(ROUTES).filter(([rid, key]) => rid !== role.id && opts.some(o => o.key === key && role.m.includes(o.m))).map(([rid]) => (ROUTER_ROLES.find(x => x.id === rid) || {}).name).filter(Boolean);
+      const def = opts.find(o => role.m.includes(o.m)) || opts[0];
+      const cur = ROUTES[role.id] || def.key;
+      return `<div class="router-row"><div class="rr-ic">${hwIcon("custom", 17)}</div>
+        <div class="rr-txt"><b>${esc(role.name)}</b><span>${esc(role.desc)}</span></div>
+        <select class="rr-sel" data-role="${role.id}" aria-label="${esc(role.name)} 使用的模型">
+          ${opts.map(o => `<option value="${esc(o.key)}" ${o.key === cur ? "selected" : ""}>${esc(o.label)}${used.length && o.key === cur ? "（" + esc(used.join("/")) + " 同款）" : ""}</option>`).join("")}
+        </select></div>`;
+    }).join("");
+    box.querySelectorAll(".rr-sel").forEach(sel => sel.addEventListener("change", () => {
+      ROUTES[sel.dataset.role] = sel.value;
+      localStorage.setItem("pcb_copilot_router", JSON.stringify(ROUTES));
+      hwRenderRouter();
+      toast("已更新「" + (ROUTER_ROLES.find(r => r.id === sel.dataset.role) || {}).name + "」的模型");
+    }));
   }
 
   document.addEventListener("DOMContentLoaded", initHw);
