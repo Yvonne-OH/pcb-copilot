@@ -852,6 +852,12 @@
     led_driver: '<path d="M9.2 18.2h5.6"/><path d="M10.2 21h3.6"/><path d="M12 3.2a6 6 0 0 1 3.5 10.8c-.8.6-1.1 1.3-1.1 2.2H9.6c0-.9-.3-1.6-1.1-2.2A6 6 0 0 1 12 3.2z"/>',
     custom: '<path d="M4 8h9M17.5 8H20M4 16h3.5M12 16h8"/><circle cx="15" cy="8" r="2.1"/><circle cx="9.5" cy="16" r="2.1"/>',
   };
+  const HW_HUE = {
+    sensor_hub: 172, mcu_core: 218, power_board: 32, motor_driver: 265,
+    carrier: 205, hmi_board: 288, wireless: 195, daq: 148,
+    led_driver: 45, custom: 232,
+  };
+
   function hwIcon(id, size = 22) {
     return `<svg class="ic-svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HW_ICONS[id] || HW_ICONS.custom}</svg>`;
   }
@@ -899,10 +905,11 @@
   function hwRenderCategories() {
     const grid = $("#catGrid");
     grid.innerHTML = HW.categories.map(c => `
-      <div class="cat-card ${HW.cat && HW.cat.id === c.id ? "sel" : ""}" data-cat="${c.id}" tabindex="0" role="button" aria-pressed="${HW.cat && HW.cat.id === c.id}">
-        <div class="ic">${hwIcon(c.id, 22)}</div>
+      <div class="cat-card ${HW.cat && HW.cat.id === c.id ? "sel" : ""}" data-cat="${c.id}" style="--hue:${HW_HUE[c.id] || 218}" tabindex="0" role="button" aria-pressed="${HW.cat && HW.cat.id === c.id}">
+        <div class="ic">${hwIcon(c.id, 21)}</div>
         <div class="nm">${esc(c.name)}</div>
         <div class="tg">${esc(c.tagline)}</div>
+        <svg class="go" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
       </div>`).join("");
     grid.querySelectorAll(".cat-card").forEach(el => {
       const pick = () => {
@@ -1218,6 +1225,7 @@
       sel.innerHTML = HW.templates.map(t => `<option value="${t.category_id}">${t.icon} ${esc(t.name)} · ${t.node_count} 节点</option>`).join("");
       sel.addEventListener("change", () => hwSelectTemplate(sel.value));
       if (HW.templates.length) hwSelectTemplate(HW.templates[0].category_id);
+      hwRenderSideEmpty();
     } catch (e) { /* 服务未就绪时静默 */ }
   }
 

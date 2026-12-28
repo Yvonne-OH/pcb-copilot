@@ -131,14 +131,15 @@
 
     <!-- ==================== VIEW 0: ONE-CLICK HARDWARE DEV ==================== -->
     <section id="view-dev" class="view active">
-      <div class="section-head">
+      <div class="section-head hero">
         <div>
+          <div class="eyebrow">One-Click Hardware</div>
           <h2>任意硬件一键开发</h2>
-          <p>选品类 → 填参数 → 一句话需求 → 自动生成原理图（嘉立创真格式）/ PCB / Gerber / BOM / 3D 与生产资料包；每一步都可复核、可重跑。</p>
+          <p>选品类 → 填参数 → 一句话需求。自动生成原理图（嘉立创真格式）、PCB、Gerber、BOM 与生产资料包 —— 每一步都可复核、可重跑。</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn sm" id="devPreviewBtn" type="button">生成方案预览</button>
-          <button class="btn primary sm" id="devRunBtn" type="button">▶ 一键开发</button>
+        <div class="actions">
+          <button class="btn" id="devPreviewBtn" type="button">生成方案预览</button>
+          <button class="btn primary" id="devRunBtn" type="button">▶ 一键开发</button>
         </div>
       </div>
       <div class="dev-grid">
@@ -177,15 +178,16 @@
 
     <!-- ==================== VIEW 0b: WORKFLOW DAG ==================== -->
     <section id="view-flow" class="view">
-      <div class="section-head">
+      <div class="section-head hero">
         <div>
+          <div class="eyebrow">DAG Orchestration</div>
           <h2>工作流编排与实时执行</h2>
-          <p>可配置 DAG：节点按依赖<b>并行调度</b>（最多 3 路），支持禁用节点、取消、失败自动跳过；右侧实时展示每个节点的产物、度量与日志。</p>
+          <p>节点按依赖<b>并行调度</b>（最多 3 路），支持禁用、取消与失败自动跳过；右侧实时展示每个节点的产物、真实度量与执行日志。</p>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <div class="actions">
           <select id="flowTemplateSel" class="sm"></select>
-          <button class="btn primary sm" id="flowRunBtn" type="button">▶ 运行工作流</button>
-          <button class="btn danger sm" id="flowCancelBtn" type="button">取消</button>
+          <button class="btn primary" id="flowRunBtn" type="button">▶ 运行工作流</button>
+          <button class="btn danger" id="flowCancelBtn" type="button">取消</button>
         </div>
       </div>
       <div class="flow-meta" id="flowMeta"></div>
