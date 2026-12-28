@@ -86,6 +86,20 @@ CATEGORY_NODES: dict[str, list[dict[str, Any]]] = {
         {"id": "C1", "title": "恒流精度与热降额核对", "kind": "verify", "deps": ["N7"], "est": 7, "handler": "route",
          "desc": "采样电阻精度、恒流环路、LED 热降额与铜皮散热", "outputs": ["cam_audit"]},
     ],
+    "rpi_hat": [
+        {"id": "C1", "title": "HAT 规范与 EEPROM 核对", "kind": "verify", "deps": ["N4"], "est": 6, "handler": "erc",
+         "desc": "40-pin 映射、ID EEPROM、3.3V/5V 电源域与 HAT 机械规范", "outputs": ["erc"]},
+    ],
+    "arduino_shield": [
+        {"id": "C1", "title": "Shield 引脚兼容性核对", "kind": "verify", "deps": ["N4"], "est": 6, "handler": "erc",
+         "desc": "排针映射、5V 容忍、PWM/中断引脚与叠板高度", "outputs": ["erc"]},
+    ],
+    "som_carrier": [
+        {"id": "C1", "title": "板对板互联与供电时序核对", "kind": "verify", "deps": ["N4"], "est": 7, "handler": "erc",
+         "desc": "连接器载流、上电时序、复位与启动模式配置", "outputs": ["erc"]},
+        {"id": "C2", "title": "高速接口阻抗与 EMI 核对", "kind": "verify", "deps": ["N7"], "est": 8, "handler": "route",
+         "desc": "千兆网/USB 差分阻抗、参考平面连续性与连接器 EMI", "outputs": ["cam_audit"]},
+    ],
     "custom": [
         {"id": "C1", "title": "自由需求符合性核对", "kind": "verify", "deps": ["N4"], "est": 6, "handler": "erc",
          "desc": "逐条比对自然语言需求与生成方案的覆盖情况", "outputs": ["erc"]},

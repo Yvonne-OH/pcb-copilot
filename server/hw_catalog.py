@@ -47,6 +47,22 @@ LIB: dict[str, dict[str, Any]] = {
                     "lcsc": "C529319", "confidence": "candidate"},
     "MCU_CH32V303": {"value": "CH32V303VCT6", "footprint": "LQFP-100", "price": 9.0, "h": 1.2, "w": 14.0, "d": 14.0, "kind": "mcu",
                      "lcsc": "C921821", "confidence": "candidate"},
+    "MCU_STM32F103": {"value": "STM32F103C8T6", "footprint": "LQFP-48", "price": 7.5, "h": 1.2, "w": 9.0, "d": 9.0, "kind": "mcu",
+                      "lcsc": "C8734", "confidence": "known", "note": "经典 Cortex-M3"},
+    "MCU_STM32F407": {"value": "STM32F407VGT6", "footprint": "LQFP-100", "price": 32.0, "h": 1.2, "w": 14.0, "d": 14.0, "kind": "mcu",
+                      "lcsc": "C18290", "confidence": "candidate", "note": "Cortex-M4 168MHz"},
+    "MCU_ESP32C3": {"value": "ESP32-C3-WROOM-02", "footprint": "MOD-SMD", "price": 9.5, "h": 3.1, "w": 18.0, "d": 20.0, "kind": "mcu",
+                    "lcsc": "C2913202", "confidence": "candidate", "note": "RISC-V + Wi-Fi/BLE"},
+    "MCU_ESP32C6": {"value": "ESP32-C6-WROOM-1", "footprint": "MOD-SMD", "price": 13.0, "h": 2.4, "w": 13.2, "d": 16.6, "kind": "mcu",
+                    "lcsc": "C3042238", "confidence": "candidate", "note": "Wi-Fi 6 / 802.15.4"},
+    "MCU_CH32V203": {"value": "CH32V203C8T6", "footprint": "LQFP-48", "price": 4.5, "h": 1.2, "w": 9.0, "d": 9.0, "kind": "mcu",
+                     "lcsc": "C855127", "confidence": "candidate", "note": "沁恒 RISC-V"},
+    "MCU_GD32F303": {"value": "GD32F303CCT6", "footprint": "LQFP-48", "price": 10.0, "h": 1.2, "w": 9.0, "d": 9.0, "kind": "mcu",
+                     "lcsc": "C108648", "confidence": "candidate", "note": "兆易 Cortex-M4"},
+    "MCU_W801": {"value": "W801", "footprint": "QFN-68", "price": 8.0, "h": 0.9, "w": 8.0, "d": 8.0, "kind": "mcu",
+                 "lcsc": "C726552", "confidence": "candidate", "note": "联盛德 Wi-Fi/BLE"},
+    "MCU_RP2350A": {"value": "RP2350A", "footprint": "QFN-60", "price": 10.0, "h": 0.9, "w": 7.0, "d": 7.0, "kind": "mcu",
+                    "lcsc": "C2040", "confidence": "candidate", "note": "双核 M33 + HAZ3"},
 
     "LDO_3V3": {"value": "AMS1117-3.3", "footprint": "SOT-223", "price": 0.6, "h": 1.7, "w": 6.5, "d": 3.5, "kind": "power",
                 "lcsc": "C6186", "confidence": "known"},
@@ -222,8 +238,11 @@ def _cat_core_sensor(p: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _cat_core_mcu(p: dict[str, Any]) -> list[dict[str, Any]]:
     mcu_key = {
-        "RP2350B": "MCU_RP2350B", "RP2040": "MCU_RP2040", "ESP32-S3": "MCU_ESP32S3",
-        "STM32G0": "MCU_STM32G0", "CH32V303": "MCU_CH32V303",
+        "RP2350B": "MCU_RP2350B", "RP2350A": "MCU_RP2350A", "RP2040": "MCU_RP2040",
+        "ESP32-S3": "MCU_ESP32S3", "ESP32-C3": "MCU_ESP32C3", "ESP32-C6": "MCU_ESP32C6",
+        "STM32G0": "MCU_STM32G0", "STM32F103": "MCU_STM32F103", "STM32F407": "MCU_STM32F407",
+        "CH32V303": "MCU_CH32V303", "CH32V203": "MCU_CH32V203", "GD32F303": "MCU_GD32F303",
+        "W801": "MCU_W801",
     }.get(str(p.get("mcu", "RP2350B")), "MCU_RP2350B")
     return [
         _part(mcu_key, "core", [("VDD", "3V3"), ("GND", "GND"), ("USB_DP", "USB_DP"), ("USB_DN", "USB_DN"),
@@ -357,6 +376,47 @@ def _cat_core_custom(p: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _cat_core_rpi_hat(p: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        _part("CONN_HDR_2X5", "io", [(f"P{j+1}", net) for j, net in enumerate(
+            ["3V3", "5V", "GPIO2_SDA", "GPIO3_SCL", "GPIO17", "GND", "GPIO27", "GPIO22"])], "J"),
+        _part("CONN_HDR_2X5", "io", [(f"P{j+1}", net) for j, net in enumerate(
+            ["GPIO23", "3V3", "GPIO24", "GPIO10_MOSI", "GPIO9_MISO", "GND", "GPIO25", "GPIO11_SCLK"])], "J"),
+        _part("MCU_RP2040", "core", [("VDD", "3V3"), ("GND", "GND"), ("SDA", "GPIO2_SDA"), ("SCL", "GPIO3_SCL"),
+                                     ("MOSI", "GPIO10_MOSI"), ("MISO", "GPIO9_MISO"), ("SCK", "GPIO11_SCLK")], "U"),
+        _part("R_10K", "io", [("1", "GPIO2_SDA"), ("2", "3V3")], "R"),
+        _part("R_10K", "io", [("1", "GPIO3_SCL"), ("2", "3V3")], "R"),
+        _part("CAP_100N", "power", [("1", "5V"), ("2", "GND")], "C"),
+    ]
+
+
+def _cat_core_arduino(p: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        _part("CONN_HDR_1X4", "io", [("P1", "A0"), ("P2", "A1"), ("P3", "A2"), ("P4", "A3")], "J"),
+        _part("CONN_HDR_2X5", "io", [(f"P{j+1}", net) for j, net in enumerate(
+            ["D2", "D3_PWM", "D4", "D5_PWM", "D6_PWM", "D7", "D8", "GND"])], "J"),
+        _part("CONN_HDR_2X5", "io", [(f"P{j+1}", net) for j, net in enumerate(
+            ["D9_PWM", "D10_PWM", "D11_MOSI", "D12_MISO", "D13_SCK", "GND", "5V", "VIN_ARD"])], "J"),
+        _part("R_10K", "io", [("1", "D2"), ("2", "3V3")], "R"),
+        _part("CAP_100N", "power", [("1", "5V"), ("2", "GND")], "C"),
+        _part("CAP_10U", "power", [("1", "VIN_ARD"), ("2", "GND")], "C"),
+    ]
+
+
+def _cat_core_som(p: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        _part("CONN_HDR_2X5", "io", [(f"P{j+1}", net) for j, net in enumerate(
+            ["SOM_3V3", "SOM_GND", "SOM_SDIO_CLK", "SOM_SDIO_CMD", "SOM_SDIO_D0", "SOM_SDIO_D1", "SOM_SDIO_D2", "SOM_SDIO_D3"])], "J"),
+        _part("CONN_HDR_2X5", "io", [(f"P{j+1}", net) for j, net in enumerate(
+            ["SOM_USB_DP", "SOM_USB_DN", "SOM_ETH_TXP", "SOM_ETH_TXN", "SOM_UART_TX", "SOM_UART_RX", "SOM_GND", "SOM_5V"])], "J"),
+        _part("ETH_RJ45", "io", [("TXP", "SOM_ETH_TXP"), ("TXN", "SOM_ETH_TXN"), ("GND", "GND")], "J"),
+        _part("USBLC6", "protect", [("VBUS", "5V"), ("GND", "GND"), ("IO1", "SOM_USB_DP"), ("IO2", "SOM_USB_DN")], "U"),
+        _part("CAP_100U", "power", [("+", "5V"), ("-", "GND")], "C"),
+        _part("CAP_100N", "power", [("1", "SOM_3V3"), ("2", "GND")], "C"),
+        _part("LDO_3V3", "power", [("VIN", "VIN_P"), ("GND", "GND"), ("VOUT", "5V")], "U"),
+    ]
+
+
 CATEGORIES: list[dict[str, Any]] = [
     {
         "id": "sensor_hub", "name": "传感器采集板", "icon": "🌡️",
@@ -366,7 +426,7 @@ CATEGORIES: list[dict[str, Any]] = [
              "options": ["温湿度/气压/VOC", "高精度温湿度", "六轴 IMU", "光照", "气压"]},
             {"key": "channels", "label": "模拟通道数", "type": "number", "default": 2, "min": 1, "max": 4},
             {"key": "mcu", "label": "主控", "type": "select", "default": "RP2350B",
-             "options": ["RP2350B", "RP2040", "ESP32-S3", "STM32G0", "CH32V303"]},
+             "options": ["RP2350B", "RP2350A", "RP2040", "ESP32-S3", "ESP32-C3", "ESP32-C6", "STM32G0", "STM32F103", "STM32F407", "CH32V303", "CH32V203", "GD32F303", "W801"]},
         ],
         "core": _cat_core_sensor, "mcu": _cat_core_mcu,
         "blocks": [("power", "电源树", "#e0a458"), ("core", "主控核心", "#4c956c"),
@@ -377,7 +437,7 @@ CATEGORIES: list[dict[str, Any]] = [
         "tagline": "最小系统 + 引出全部 GPIO，可插拔核心",
         "params": [
             {"key": "mcu", "label": "主控", "type": "select", "default": "RP2350B",
-             "options": ["RP2350B", "RP2040", "ESP32-S3", "STM32G0", "CH32V303"]},
+             "options": ["RP2350B", "RP2350A", "RP2040", "ESP32-S3", "ESP32-C3", "ESP32-C6", "STM32G0", "STM32F103", "STM32F407", "CH32V303", "CH32V203", "GD32F303", "W801"]},
             {"key": "flash", "label": "外部 Flash", "type": "select", "default": "16MB QSPI", "options": ["无", "8MB QSPI", "16MB QSPI"]},
         ],
         "core": lambda p: [], "mcu": _cat_core_mcu,
@@ -468,12 +528,45 @@ CATEGORIES: list[dict[str, Any]] = [
                    ("load", "LED 负载", "#e0a458"), ("io", "对外接口", "#5b8db8")],
     },
     {
+        "id": "rpi_hat", "name": "\u6811\u8393\u6d3e\u6269\u5c55\u677f (HAT)", "icon": "R",
+        "tagline": "40-pin GPIO \u6269\u5c55\u3001EEPROM \u8bc6\u522b\u3001HAT \u6807\u51c6\u7535\u6e90\u4e0e\u5916\u8bbe",
+        "params": [
+            {"key": "hat_type", "label": "\u6269\u5c55\u7c7b\u578b", "type": "select", "default": "\u4f20\u611f\u5668/IO \u6269\u5c55",
+             "options": ["\u4f20\u611f\u5668/IO \u6269\u5c55", "\u663e\u793a/\u89e6\u6478", "\u7535\u673a/\u529f\u7387", "\u901a\u4fe1/\u7f51\u5173"]},
+        ],
+        "core": _cat_core_rpi_hat, "mcu": lambda p: [],
+        "blocks": [("power", "\u7535\u6e90\u4e0e EEPROM", "#e0a458"), ("io", "40-pin GPIO", "#5b8db8"), ("core", "\u677f\u8f7d MCU", "#4c956c")],
+    },
+    {
+        "id": "arduino_shield", "name": "Arduino \u6269\u5c55\u677f (Shield)", "icon": "A",
+        "tagline": "\u6807\u51c6 Shield \u6392\u9488\u6620\u5c04\u30015V/3.3V \u7535\u6e90\u57df\u3001ICSP \u517c\u5bb9",
+        "params": [
+            {"key": "shield_type", "label": "\u6269\u5c55\u7c7b\u578b", "type": "select", "default": "\u4f20\u611f\u5668 Shield",
+             "options": ["\u4f20\u611f\u5668 Shield", "\u7535\u673a\u9a71\u52a8 Shield", "\u901a\u4fe1 Shield", "\u663e\u793a Shield"]},
+        ],
+        "core": _cat_core_arduino, "mcu": lambda p: [],
+        "blocks": [("power", "\u7535\u6e90\u57df", "#e0a458"), ("io", "Shield \u6392\u9488", "#5b8db8"), ("analog", "\u529f\u80fd\u7535\u8def", "#8a6fb5")],
+    },
+    {
+        "id": "som_carrier", "name": "SoM \u6838\u5fc3\u677f\u8f7d\u677f", "icon": "S",
+        "tagline": "\u677f\u5bf9\u677f\u6247\u51fa\u3001\u5343\u5146\u7f51/USB/\u7535\u6e90\uff0c\u9762\u5411\u6838\u5fc3\u677f\u4e8c\u6b21\u5f00\u53d1",
+        "params": [
+            {"key": "som", "label": "\u6838\u5fc3\u677f", "type": "select", "default": "\u5168\u5fd7 T113-S3",
+             "options": ["\u5168\u5fd7 T113-S3", "\u745e\u82af\u5fae RK3566", "TI AM62x", "NXP i.MX8M", "\u81ea\u7814 SoM"]},
+            {"key": "carrier_io", "label": "\u6247\u51fa\u63a5\u53e3", "type": "multi", "default": ["\u4ee5\u592a\u7f51", "USB"],
+             "options": ["\u4ee5\u592a\u7f51", "USB", "UART", "RS485", "CAN", "SDIO", "\u6a21\u62df\u8f93\u5165"]},
+        ],
+        "core": _cat_core_som, "mcu": lambda p: [],
+        "blocks": [("power", "\u7535\u6e90\u8f93\u5165", "#e0a458"), ("io", "\u677f\u5bf9\u677f\u6247\u51fa", "#5b8db8"),
+                   ("interface", "\u603b\u7ebf\u63a5\u53e3", "#8a6fb5"), ("protect", "\u9632\u62a4", "#c06c5b")],
+    },
+    {
         "id": "custom", "name": "自由定制硬件", "icon": "🧩",
         "tagline": "一句话描述需求，AI + 规则推导出整机方案",
         "params": [
             {"key": "brief", "label": "一句话需求", "type": "text", "default": "带一路模拟输入和一路继电器输出的控制板"},
             {"key": "mcu", "label": "主控", "type": "select", "default": "RP2350B",
-             "options": ["RP2350B", "RP2040", "ESP32-S3", "STM32G0", "CH32V303"]},
+             "options": ["RP2350B", "RP2350A", "RP2040", "ESP32-S3", "ESP32-C3", "ESP32-C6", "STM32G0", "STM32F103", "STM32F407", "CH32V303", "CH32V203", "GD32F303", "W801"]},
         ],
         "core": _cat_core_custom, "mcu": _cat_core_mcu,
         "blocks": [("power", "电源树", "#e0a458"), ("core", "主控核心", "#4c956c"), ("analog", "功能电路", "#8a6fb5"), ("io", "对外接口", "#c06c5b")],

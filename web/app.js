@@ -703,7 +703,7 @@
     const fullSub = D.submissionSections.map(s => `${s.title}：\n${s.body}`).join("\n\n");
     $("#subCountLabel").textContent = `正文字符数：${fullSub.length} / 2000`;
     $("#subBody").innerHTML = D.submissionSections.map(s => `<div class="sub-block"><h3>${s.title}</h3><p>${s.body}</p></div>`).join("");
-    $("#copySubBtn").addEventListener("click", () => copyText(fullSub, `已复制申报书（${fullSub.length} 字）`));
+    $("#copySubBtn")?.addEventListener("click", () => copyText(fullSub, `已复制申报书（${fullSub.length} 字）`));
   }
 
   function renderEdaDoctor(doc) {
@@ -856,6 +856,7 @@
     sensor_hub: 172, mcu_core: 218, power_board: 32, motor_driver: 265,
     carrier: 205, hmi_board: 288, wireless: 195, daq: 148,
     led_driver: 45, custom: 232,
+    rpi_hat: 330, arduino_shield: 130, som_carrier: 258,
   };
 
   function hwIcon(id, size = 22) {
@@ -1111,7 +1112,7 @@
     nodes.forEach(calc);
     const rows = {};
     nodes.forEach(n => { const l = level[n.id]; (rows[l] = rows[l] || []).push(n); });
-    const W = 196, H = 76, GX = 58, GY = 18;
+    const W = 208, H = 88, GX = 54, GY = 22;
     Object.keys(rows).forEach(l => rows[l].forEach((n, i) => {
       n.x = 12 + Number(l) * (W + GX);
       n.y = 12 + i * (H + GY);
@@ -1132,8 +1133,11 @@
     svg.appendChild(root);
 
     const defs = document.createElementNS(NS, "defs");
-    defs.innerHTML = `<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line)"/></marker>`;
+    defs.innerHTML = `
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(255,255,255,0.22)"/></marker>
+      <marker id="arrowCrit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--copper)"/></marker>`;
     svg.appendChild(defs);
 
     const L = HW.layout;
@@ -1145,7 +1149,7 @@
       path.setAttribute("d", `M ${x1} ${y1} C ${x1 + 40} ${y1}, ${x2 - 40} ${y2}, ${x2} ${y2}`);
       const crit = (HW.wf.critical_path || []).includes(e.from) && (HW.wf.critical_path || []).includes(e.to);
       path.setAttribute("class", "dag-edge" + (crit ? " crit" : ""));
-      path.setAttribute("marker-end", "url(#arrow)");
+      path.setAttribute("marker-end", crit ? "url(#arrowCrit)" : "url(#arrow)");
       root.appendChild(path);
     });
 
@@ -1156,15 +1160,26 @@
       g.dataset.node = n.id;
       const status = (HW.run && HW.run.nodes[n.id] && HW.run.nodes[n.id].status) || "pending";
       const color = KIND_COLOR[n.kind] || "#5b8db8";
-      const fill = status === "running" ? "color-mix(in srgb, " + color + " 32%, var(--bg))" : "var(--bg-2)";
+      const crit = (HW.wf.critical_path || []).includes(n.id);
+      const done = status === "done";
+      const running = status === "running";
+      const failed = status === "failed";
+      const fill = running ? `hsl(218 70% 55% / 0.16)` : "var(--bg-card)";
+      const stroke = failed ? "#ff6b6b" : running ? "#5b96ff" : done ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.1)";
       g.innerHTML = `
-        <rect width="${n.w}" height="${n.h}" rx="10" fill="${fill}" stroke="${color}" ${HW.selNode === n.id ? 'stroke-width="3"' : ""}></rect>
-        <rect width="6" height="${n.h}" rx="3" fill="${color}"></rect>
-        <text x="16" y="22" font-size="12.5" font-weight="600" fill="var(--text)">${esc(n.id)} · ${esc(n.title.slice(0, 12))}</text>
-        <text x="16" y="41" font-size="10.5" fill="var(--text-secondary)">${esc(KIND_NAME[n.kind] || n.kind)} · 依赖 ${esc(n.deps.join(",") || "无")}</text>
-        <text x="16" y="60" font-size="10.5" fill="var(--text-secondary)">${esc((status === "pending" ? "待运行 " + n.est + "s" : status))}${n.duration ? " · " + n.duration + "s" : ""}</text>
-        <circle cx="${n.w - 16}" cy="18" r="6" fill="${status === "done" ? "#2a9d8f" : status === "running" ? "#e69d26" : status === "failed" ? "#e05b5b" : status === "skipped" ? "#9aa4b2" : "var(--line)"}"></circle>
-        ${status === "running" ? `<circle cx="${n.w - 16}" cy="18" r="11" fill="none" stroke="#e69d26" stroke-width="2"><animate attributeName="r" values="8;14;8" dur="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="1.2s" repeatCount="indefinite"/></circle>` : ""}`;
+        <rect width="${n.w}" height="${n.h}" rx="13" fill="${fill}" stroke="${stroke}" stroke-width="1.2"></rect>
+        <rect width="3.5" height="${n.h - 20}" x="0" y="10" rx="2" fill="${color}" opacity="${done || running ? 1 : 0.55}"></rect>
+        <text x="17" y="21" font-size="12.5" font-weight="650" fill="var(--text)" letter-spacing="-0.2">${esc(n.title.slice(0, 11))}</text>
+        <text x="17" y="37" font-size="9.5" fill="var(--text-muted)" letter-spacing="0.4">${esc(n.id)} · ${esc(KIND_NAME[n.kind] || n.kind)}${crit ? " · 关键路径" : ""}</text>
+        <g transform="translate(17, ${n.h - 16})">
+          <rect x="-2" y="-9" width="${running ? 52 : done ? 40 : failed ? 40 : 44}" height="15" rx="7.5"
+            fill="${done ? "rgba(61,220,151,0.16)" : running ? "rgba(91,150,255,0.2)" : failed ? "rgba(255,107,107,0.18)" : "var(--bg-subtle)"}"
+            stroke="${done ? "rgba(61,220,151,0.4)" : running ? "rgba(91,150,255,0.45)" : failed ? "rgba(255,107,107,0.4)" : "var(--line)"}"></rect>
+          <text x="5" y="2.5" font-size="8.6" font-weight="600" fill="${done ? "#3ddc97" : running ? "#8ab6ff" : failed ? "#ff8f8f" : "var(--text-muted)"}">${
+            running ? "执行中" : done ? (n.duration != null ? n.duration + "s 完成" : "完成") : failed ? "失败" : "待运行"}</text>
+        </g>
+        ${crit && !running ? `<circle cx="${n.w - 14}" cy="16" r="3.2" fill="var(--copper)"></circle>` : ""}
+        ${running ? `<circle cx="${n.w - 14}" cy="16" r="9" fill="none" stroke="#5b96ff" stroke-width="2"><animate attributeName="r" values="6;11;6" dur="1.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0;0.9" dur="1.3s" repeatCount="indefinite"/></circle>` : ""}`;
       g.addEventListener("click", () => { HW.selNode = n.id; dagRender(); hwRenderNodeDetail(); });
       root.appendChild(g);
     });
@@ -1184,7 +1199,9 @@
     if (!wrap || !L) return;
     const sx = (wrap.clientWidth - 24) / L.width, sy = (wrap.clientHeight - 24) / L.height;
     HW.dag.scale = Math.min(1.15, Math.max(0.16, Math.min(sx, sy)));
-    HW.dag.tx = 12; HW.dag.ty = 12;
+    // 垂直居中，避免节点挤在顶部留下大片空白
+    HW.dag.tx = 12;
+    HW.dag.ty = Math.max(12, (wrap.clientHeight - L.height * HW.dag.scale) / 2);
     dagApply();
   }
 
