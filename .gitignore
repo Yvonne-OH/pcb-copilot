@@ -6,3 +6,10 @@ __pycache__/
 node_modules/
 *.log
 /tmp/
+
+.env
+.env.*
+*.pem
+*.key
+.pcb-copilot/
+out/

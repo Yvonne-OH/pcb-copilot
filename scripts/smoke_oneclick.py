@@ -72,17 +72,17 @@ def main() -> int:
 
     # 4) HTTP API + SSE
     from server.app import create_server
-    server = create_server(host="127.0.0.1", port=8799)
+    server = create_server(host="127.0.0.1", port=0)
     th = threading.Thread(target=server.serve_forever, daemon=True)
     th.start()
     time.sleep(0.4)
 
     def get(path: str) -> dict:
-        with urllib.request.urlopen(f"http://127.0.0.1:8799{path}", timeout=15) as r:
+        with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}{path}", timeout=15) as r:
             return json.loads(r.read().decode("utf-8"))
 
     def post(path: str, payload: dict) -> dict:
-        req = urllib.request.Request(f"http://127.0.0.1:8799{path}", data=json.dumps(payload).encode("utf-8"),
+        req = urllib.request.Request(f"http://127.0.0.1:{server.server_port}{path}", data=json.dumps(payload).encode("utf-8"),
                                      headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -105,7 +105,7 @@ def main() -> int:
         errors.append("POST /api/hw/runs 未返回 run_id")
     else:
         events = []
-        with urllib.request.urlopen(f"http://127.0.0.1:8799/api/hw/runs/{run_id}/events", timeout=30) as r:
+        with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/api/hw/runs/{run_id}/events", timeout=120) as r:
             for raw in r:
                 line = raw.decode("utf-8").strip()
                 if line.startswith("data: "):

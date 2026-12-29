@@ -5,16 +5,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import pathlib
 import sys
 
 
 def evaluate(audit: dict, min_gap_mm: float = 0.12) -> dict:
+    def valid_number(value):
+        return type(value) in (int,float) and math.isfinite(value)
+
+    threshold = audit.get("threshold_mm", min_gap_mm)
+    valid_threshold = all(valid_number(n) and n>0 for n in (threshold,min_gap_mm))
+    min_gap_mm = max(threshold,min_gap_mm) if valid_threshold else 0.12
     opens = audit.get("opens") or {}
     shorts = audit.get("shorts") or {}
     missing_pads = audit.get("missing_pads") or []
-    test_pads = audit.get("bottom_test_pads") or []
-    failed_tps = [tp.get("ref") for tp in test_pads if not tp.get("passed", False)]
+    test_pads = (audit.get("bottom_test_pads") or []) + (audit.get("top_test_pads") or [])
+    failed_tps = [tp.get("ref") for tp in test_pads if tp.get("passed") is not True]
     spacing = audit.get("inter_island_spacing") or {}
 
     layer_gaps: list[dict] = []
@@ -29,7 +36,7 @@ def evaluate(audit: dict, min_gap_mm: float = 0.12) -> dict:
             else:
                 gap = info
                 islands = None
-            if isinstance(gap, (int, float)):
+            if valid_number(gap):
                 passed = gap >= min_gap_mm
                 entry = {"layer": layer, "min_spacing_mm": round(float(gap), 6), "passed": passed}
                 if islands is not None:
@@ -39,6 +46,9 @@ def evaluate(audit: dict, min_gap_mm: float = 0.12) -> dict:
                     tight_layers.append(layer)
 
     gates = {
+        "evidence_present": valid_threshold and bool(layer_gaps) and len(layer_gaps)==len(spacing)
+            and type(audit.get("named_net_count")) is int
+            and audit["named_net_count"]>0 and all(isinstance(audit.get(k),(list,dict)) for k in ("opens","shorts","missing_pads")),
         "opens_zero": len(opens) == 0,
         "shorts_zero": len(shorts) == 0,
         "missing_pads_zero": len(missing_pads) == 0,

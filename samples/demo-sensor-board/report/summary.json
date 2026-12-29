@@ -1,0 +1,88 @@
+{
+  "board": {
+    "name": "Demo_Sensor",
+    "length_mm": 100.0,
+    "width_mm": 90.0,
+    "layers": 2,
+    "thickness_mm": 1.6,
+    "mounting_holes": true
+  },
+  "category": {
+    "id": "sensor_hub",
+    "name": "传感器采集板",
+    "tagline": "多路传感 + ADC + 本地预处理，适合环境/工况/医疗监测"
+  },
+  "counts": {
+    "components": 53,
+    "nets": 33,
+    "vias": 121,
+    "trace_segments": 744,
+    "gerber_layers": 4,
+    "unrouted_links": 0
+  },
+  "cost": {
+    "total_estimate": 54.04,
+    "unit_assembly_estimate": 80.4,
+    "line_count": 22
+  },
+  "gates": {
+    "erc_pass": true,
+    "envelope_no_overlap": true,
+    "routing_complete": true,
+    "cam_opens_zero": true,
+    "cam_shorts_zero": true,
+    "cam_pad_coverage": true,
+    "cam_gap_pass": true,
+    "bom_cost_ok": true
+  },
+  "verdict": "HOLD",
+  "min_gap_mm": 0.1639,
+  "hold_state": "HOLD",
+  "mode": "pin-review",
+  "readback": {
+    "components": 53,
+    "pins": 237,
+    "nets": 33,
+    "nc": 49,
+    "top": 552,
+    "bottom": 192,
+    "vias": 121,
+    "bom": 54.04
+  },
+  "requested": {
+    "name": "Demo_Sensor",
+    "length_mm": 100.0,
+    "width_mm": 90.0,
+    "layers": 2,
+    "thickness_mm": 1.6,
+    "mounting_holes": true
+  },
+  "native_format": [
+    {
+      "file": "P1.esch2",
+      "available": false,
+      "passed": false,
+      "summary": null,
+      "issues": [],
+      "error": "lceda-pro CLI 未在 PATH 中找到"
+    },
+    {
+      "file": "PCB1.epcb2",
+      "available": false,
+      "passed": false,
+      "summary": null,
+      "issues": [],
+      "error": "lceda-pro CLI 未在 PATH 中找到"
+    }
+  ],
+  "limitations": [
+    "脚号评审 · RP2350B 80 脚及裸焊盘。部分外围为参考焊盘，USB 壳脚缺槽，未核实电源布局、载流与阻抗，严禁采购投产或上电。",
+    "3D 为器件包络，未做实体求交或实物测试。",
+    "ERC 与 CAM 为生成器内部计算，未执行编辑器原生 DRC、实板检测或生产放行。",
+    "所有布线为 0.15 mm，含电源。0.30 mm 孔和 0.54356 mm (21.4 mil) 过孔外径须复核工艺。",
+    "未输出阻焊、钢网、机械安装孔和完整内层，钻孔仅含过孔。",
+    "USB 供电协商、保险丝降额、稳压器散热和储能尚未验证。脚号模型不能证明电流能力。",
+    "原生文件格式检查缺失或未通过。"
+  ],
+  "source": "generated"
+}

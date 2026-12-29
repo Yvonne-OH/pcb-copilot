@@ -30,6 +30,8 @@ def sha256_file(path: pathlib.Path) -> str:
 def cmd_backup(args: argparse.Namespace) -> int:
     src = pathlib.Path(args.src).expanduser().resolve()
     dst_root = pathlib.Path(args.dst).expanduser().resolve()
+    if dst_root.is_relative_to(src) or pathlib.Path(args.tag).name!=args.tag or not src.is_dir():
+        return 2
     if not src.exists():
         print(f"ERROR: source not found: {src}", file=sys.stderr)
         return 2
@@ -40,13 +42,18 @@ def cmd_backup(args: argparse.Namespace) -> int:
         print(f"ERROR: backup destination already exists: {target}", file=sys.stderr)
         return 2
     ignore = shutil.ignore_patterns("backups", "__pycache__", ".git", "*.pyc", ".DS_Store")
-    shutil.copytree(src, target / src.name, ignore=ignore)
+    def exclude(folder,names):
+        return ignore(folder,names) | {n for n in names if n.startswith(".") or (pathlib.Path(folder)/n).is_symlink()}
+    shutil.copytree(src, target / src.name, ignore=exclude)
 
     lines: list[str] = []
     for p in sorted((target / src.name).rglob("*")):
         if p.is_file():
             rel = p.relative_to(target)
-            lines.append(f"{sha256_file(p)}  {rel.as_posix()}")
+            digest=sha256_file(p)
+            if digest!=sha256_file(src/p.relative_to(target/src.name)):
+                raise RuntimeError("Source changed during backup")
+            lines.append(f"{digest}  {rel.as_posix()}")
 
     manifest = target / "SHA256SUMS"
     manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -66,13 +73,13 @@ def cmd_verify(args: argparse.Namespace) -> int:
             continue
         expected, rel = line.split("  ", 1)
         fp = base / rel
-        if not fp.exists():
+        if not fp.resolve().is_relative_to(base) or not fp.is_file():
             missing.append(rel)
             continue
         checked += 1
         if sha256_file(fp) != expected:
             mismatched.append(rel)
-    ok = not missing and not mismatched
+    ok = checked > 0 and not missing and not mismatched
     print(json.dumps({"ok": ok, "checked": checked, "missing": missing, "mismatched": mismatched}, ensure_ascii=False))
     return 0 if ok else 1
 
@@ -91,7 +98,7 @@ def cmd_close_cli_sessions(args: argparse.Namespace) -> int:
     actions = []
     for s in cli_sessions:
         sid = s.get("sessionId") or s.get("id")
-        if not sid:
+        if not sid or (not args.dry_run and args.session != sid):
             continue
         if args.dry_run:
             actions.append({"session": sid, "action": "would_close"})
@@ -117,10 +124,13 @@ def main() -> int:
     p_vf.set_defaults(func=cmd_verify)
 
     p_cl = sub.add_parser("close-cli-sessions", help="Close only CLI-opened lceda-pro sessions")
+    p_cl.add_argument("--session",help="Exact CLI session ID, required unless dry run")
     p_cl.add_argument("--dry-run", action="store_true")
     p_cl.set_defaults(func=cmd_close_cli_sessions)
 
     args = parser.parse_args()
+    if args.cmd=="close-cli-sessions" and not (args.dry_run or args.session):
+        parser.error("supply --session or --dry-run")
     return args.func(args)
 
 

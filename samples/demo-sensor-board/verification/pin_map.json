@@ -1,0 +1,1827 @@
+{
+  "mode": "pin-review",
+  "release": false,
+  "parts": [
+    {
+      "ref": "J1",
+      "value": "TYPE-C-31-M-12",
+      "lib_key": "CONN_USB_C",
+      "lcsc": "C165948",
+      "maker": "韩国韩荣",
+      "mpn": "TYPE-C-31-M-12",
+      "historical_code": "",
+      "footprint": "USB-C-SMD",
+      "pins": [
+        {
+          "number": "A1B12",
+          "name": "USB_A1B12",
+          "net": "GND"
+        },
+        {
+          "number": "A4B9",
+          "name": "USB_A4B9",
+          "net": "VIN"
+        },
+        {
+          "number": "B8",
+          "name": "USB_B8",
+          "net": ""
+        },
+        {
+          "number": "A5",
+          "name": "USB_A5",
+          "net": "USB_CC1"
+        },
+        {
+          "number": "B7",
+          "name": "USB_B7",
+          "net": "DM"
+        },
+        {
+          "number": "A6",
+          "name": "USB_A6",
+          "net": "DP"
+        },
+        {
+          "number": "A7",
+          "name": "USB_A7",
+          "net": "DM"
+        },
+        {
+          "number": "B6",
+          "name": "USB_B6",
+          "net": "DP"
+        },
+        {
+          "number": "A8",
+          "name": "USB_A8",
+          "net": ""
+        },
+        {
+          "number": "B5",
+          "name": "USB_B5",
+          "net": "USB_CC2"
+        },
+        {
+          "number": "B4A9",
+          "name": "USB_B4A9",
+          "net": "VIN"
+        },
+        {
+          "number": "B1A12",
+          "name": "USB_B1A12",
+          "net": "GND"
+        },
+        {
+          "number": "1",
+          "name": "USB_1",
+          "net": "GND"
+        },
+        {
+          "number": "2",
+          "name": "USB_2",
+          "net": "GND"
+        },
+        {
+          "number": "3",
+          "name": "USB_3",
+          "net": "GND"
+        },
+        {
+          "number": "4",
+          "name": "USB_4",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "ref": "R1",
+      "value": "5.1kΩ 1%",
+      "lib_key": "R_5K1",
+      "lcsc": "C25905",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF5101TCE",
+      "historical_code": "C25900",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "USB_CC1",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R2",
+      "value": "5.1kΩ 1%",
+      "lib_key": "R_5K1",
+      "lcsc": "C25905",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF5101TCE",
+      "historical_code": "C25900",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "USB_CC2",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "F1",
+      "value": "1812L110/33MR",
+      "lib_key": "FUSE_PTC",
+      "lcsc": "C142747",
+      "maker": "Littelfuse(美国力特)",
+      "mpn": "1812L110/33MR",
+      "historical_code": "C136813",
+      "footprint": "1812",
+      "pins": [
+        {
+          "name": "IN_1",
+          "net": "VIN",
+          "number": "1"
+        },
+        {
+          "name": "OUT_2",
+          "net": "VIN_F",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "D1",
+      "value": "SMBJ5.0A",
+      "lib_key": "TVS_5V",
+      "lcsc": "C113974",
+      "maker": "MDD(辰达半导体)",
+      "mpn": "SMBJ5.0A",
+      "historical_code": "C113058",
+      "footprint": "DO-214AA",
+      "pins": [
+        {
+          "name": "K_1",
+          "net": "VIN_F",
+          "number": "1"
+        },
+        {
+          "name": "A_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "U1",
+      "value": "NCP1117ST33T3G",
+      "lib_key": "NCP1117",
+      "lcsc": "C26537",
+      "maker": "onsemi(安森美)",
+      "mpn": "NCP1117ST33T3G",
+      "historical_code": "",
+      "footprint": "SOT-223",
+      "pins": [
+        {
+          "name": "GND_1",
+          "net": "GND",
+          "number": "1"
+        },
+        {
+          "name": "OUT_2",
+          "net": "3V3",
+          "number": "2"
+        },
+        {
+          "name": "IN_3",
+          "net": "VIN_F",
+          "number": "3"
+        },
+        {
+          "name": "TAB_4",
+          "net": "3V3",
+          "number": "4"
+        }
+      ]
+    },
+    {
+      "ref": "C1",
+      "value": "10µF/25V X5R",
+      "lib_key": "CAP_10U",
+      "lcsc": "C15850",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL21A106KAYNNNE",
+      "historical_code": "",
+      "footprint": "0805",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "VIN_F",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C2",
+      "value": "10µF/25V X5R",
+      "lib_key": "CAP_10U",
+      "lcsc": "C15850",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL21A106KAYNNNE",
+      "historical_code": "",
+      "footprint": "0805",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "FB1",
+      "value": "磁珠 600Ω@100MHz",
+      "lib_key": "FERRITE",
+      "lcsc": "C76884",
+      "maker": "muRata(村田)",
+      "mpn": "BLM15AG601SN1D",
+      "historical_code": "C1802",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "3V3_A",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "U2",
+      "value": "RP2350B",
+      "lib_key": "MCU_RP2350B",
+      "lcsc": "C42415655",
+      "maker": "Raspberry Pi(树莓派)",
+      "mpn": "RP2350B",
+      "historical_code": "",
+      "footprint": "QFN-80-EP 10x10",
+      "pins": [
+        {
+          "name": "GPIO4_1",
+          "net": "I2C_SDA",
+          "number": "1"
+        },
+        {
+          "name": "GPIO5_2",
+          "net": "I2C_SCL",
+          "number": "2"
+        },
+        {
+          "name": "GPIO6_3",
+          "net": "",
+          "number": "3"
+        },
+        {
+          "name": "GPIO7_4",
+          "net": "",
+          "number": "4"
+        },
+        {
+          "name": "IOVDD_5",
+          "net": "3V3",
+          "number": "5"
+        },
+        {
+          "name": "GPIO8_6",
+          "net": "",
+          "number": "6"
+        },
+        {
+          "name": "GPIO9_7",
+          "net": "",
+          "number": "7"
+        },
+        {
+          "name": "GPIO10_8",
+          "net": "",
+          "number": "8"
+        },
+        {
+          "name": "GPIO11_9",
+          "net": "",
+          "number": "9"
+        },
+        {
+          "name": "DVDD_10",
+          "net": "CORE_1V1",
+          "number": "10"
+        },
+        {
+          "name": "GPIO12_11",
+          "net": "",
+          "number": "11"
+        },
+        {
+          "name": "GPIO13_12",
+          "net": "",
+          "number": "12"
+        },
+        {
+          "name": "GPIO14_13",
+          "net": "",
+          "number": "13"
+        },
+        {
+          "name": "GPIO15_14",
+          "net": "",
+          "number": "14"
+        },
+        {
+          "name": "IOVDD_15",
+          "net": "3V3",
+          "number": "15"
+        },
+        {
+          "name": "GPIO16_16",
+          "net": "",
+          "number": "16"
+        },
+        {
+          "name": "GPIO17_17",
+          "net": "",
+          "number": "17"
+        },
+        {
+          "name": "GPIO18_18",
+          "net": "",
+          "number": "18"
+        },
+        {
+          "name": "GPIO19_19",
+          "net": "",
+          "number": "19"
+        },
+        {
+          "name": "GPIO20_20",
+          "net": "",
+          "number": "20"
+        },
+        {
+          "name": "GPIO21_21",
+          "net": "",
+          "number": "21"
+        },
+        {
+          "name": "GPIO22_22",
+          "net": "",
+          "number": "22"
+        },
+        {
+          "name": "GPIO23_23",
+          "net": "",
+          "number": "23"
+        },
+        {
+          "name": "IOVDD_24",
+          "net": "3V3",
+          "number": "24"
+        },
+        {
+          "name": "GPIO24_25",
+          "net": "",
+          "number": "25"
+        },
+        {
+          "name": "GPIO25_26",
+          "net": "",
+          "number": "26"
+        },
+        {
+          "name": "GPIO26_27",
+          "net": "",
+          "number": "27"
+        },
+        {
+          "name": "GPIO27_28",
+          "net": "",
+          "number": "28"
+        },
+        {
+          "name": "IOVDD_29",
+          "net": "3V3",
+          "number": "29"
+        },
+        {
+          "name": "XIN_30",
+          "net": "XTAL_IN",
+          "number": "30"
+        },
+        {
+          "name": "XOUT_31",
+          "net": "XOUT",
+          "number": "31"
+        },
+        {
+          "name": "DVDD_32",
+          "net": "CORE_1V1",
+          "number": "32"
+        },
+        {
+          "name": "SWCLK_33",
+          "net": "SWD_CLK",
+          "number": "33"
+        },
+        {
+          "name": "SWDIO_34",
+          "net": "SWD_IO",
+          "number": "34"
+        },
+        {
+          "name": "RUN_35",
+          "net": "RUN",
+          "number": "35"
+        },
+        {
+          "name": "GPIO28_36",
+          "net": "",
+          "number": "36"
+        },
+        {
+          "name": "GPIO29_37",
+          "net": "",
+          "number": "37"
+        },
+        {
+          "name": "GPIO30_38",
+          "net": "",
+          "number": "38"
+        },
+        {
+          "name": "GPIO31_39",
+          "net": "",
+          "number": "39"
+        },
+        {
+          "name": "GPIO32_40",
+          "net": "",
+          "number": "40"
+        },
+        {
+          "name": "IOVDD_41",
+          "net": "3V3",
+          "number": "41"
+        },
+        {
+          "name": "GPIO33_42",
+          "net": "",
+          "number": "42"
+        },
+        {
+          "name": "GPIO34_43",
+          "net": "",
+          "number": "43"
+        },
+        {
+          "name": "GPIO35_44",
+          "net": "",
+          "number": "44"
+        },
+        {
+          "name": "GPIO36_45",
+          "net": "",
+          "number": "45"
+        },
+        {
+          "name": "GPIO37_46",
+          "net": "",
+          "number": "46"
+        },
+        {
+          "name": "GPIO38_47",
+          "net": "",
+          "number": "47"
+        },
+        {
+          "name": "GPIO39_48",
+          "net": "",
+          "number": "48"
+        },
+        {
+          "name": "GPIO40_49",
+          "net": "",
+          "number": "49"
+        },
+        {
+          "name": "IOVDD_50",
+          "net": "3V3",
+          "number": "50"
+        },
+        {
+          "name": "DVDD_51",
+          "net": "CORE_1V1",
+          "number": "51"
+        },
+        {
+          "name": "GPIO41_52",
+          "net": "",
+          "number": "52"
+        },
+        {
+          "name": "GPIO42_53",
+          "net": "",
+          "number": "53"
+        },
+        {
+          "name": "GPIO43_54",
+          "net": "",
+          "number": "54"
+        },
+        {
+          "name": "GPIO44_55",
+          "net": "",
+          "number": "55"
+        },
+        {
+          "name": "GPIO45_56",
+          "net": "",
+          "number": "56"
+        },
+        {
+          "name": "GPIO46_57",
+          "net": "",
+          "number": "57"
+        },
+        {
+          "name": "GPIO47_58",
+          "net": "",
+          "number": "58"
+        },
+        {
+          "name": "ADC_AVDD_59",
+          "net": "3V3_A",
+          "number": "59"
+        },
+        {
+          "name": "IOVDD_60",
+          "net": "3V3",
+          "number": "60"
+        },
+        {
+          "name": "VREG_AVDD_61",
+          "net": "VREG_AVDD",
+          "number": "61"
+        },
+        {
+          "name": "VREG_PGND_62",
+          "net": "GND",
+          "number": "62"
+        },
+        {
+          "name": "VREG_LX_63",
+          "net": "VREG_LX",
+          "number": "63"
+        },
+        {
+          "name": "VREG_VIN_64",
+          "net": "3V3",
+          "number": "64"
+        },
+        {
+          "name": "VREG_FB_65",
+          "net": "CORE_1V1",
+          "number": "65"
+        },
+        {
+          "name": "USB_DM_66",
+          "net": "USB_DN",
+          "number": "66"
+        },
+        {
+          "name": "USB_DP_67",
+          "net": "USB_DP",
+          "number": "67"
+        },
+        {
+          "name": "USB_OTP_VDD_68",
+          "net": "3V3",
+          "number": "68"
+        },
+        {
+          "name": "QSPI_IOVDD_69",
+          "net": "3V3",
+          "number": "69"
+        },
+        {
+          "name": "QSPI_SD3_70",
+          "net": "QSPI_SD3",
+          "number": "70"
+        },
+        {
+          "name": "QSPI_SCLK_71",
+          "net": "QSPI_SCLK",
+          "number": "71"
+        },
+        {
+          "name": "QSPI_SD0_72",
+          "net": "QSPI_SD0",
+          "number": "72"
+        },
+        {
+          "name": "QSPI_SD2_73",
+          "net": "QSPI_SD2",
+          "number": "73"
+        },
+        {
+          "name": "QSPI_SD1_74",
+          "net": "QSPI_SD1",
+          "number": "74"
+        },
+        {
+          "name": "QSPI_SS_75",
+          "net": "QSPI_SS",
+          "number": "75"
+        },
+        {
+          "name": "IOVDD_76",
+          "net": "3V3",
+          "number": "76"
+        },
+        {
+          "name": "GPIO0_77",
+          "net": "UART_TX",
+          "number": "77"
+        },
+        {
+          "name": "GPIO1_78",
+          "net": "UART_RX",
+          "number": "78"
+        },
+        {
+          "name": "GPIO2_79",
+          "net": "",
+          "number": "79"
+        },
+        {
+          "name": "GPIO3_80",
+          "net": "",
+          "number": "80"
+        },
+        {
+          "name": "GND_EP_81",
+          "net": "GND",
+          "number": "81"
+        }
+      ]
+    },
+    {
+      "ref": "L1",
+      "value": "AOTA-B201610S3R3-101-T",
+      "lib_key": "L_3U3",
+      "lcsc": "C42411119",
+      "maker": "ABRACON",
+      "mpn": "AOTA-B201610S3R3-101-T",
+      "historical_code": "",
+      "footprint": "0806",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "VREG_LX",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "CORE_1V1",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R3",
+      "value": "33Ω",
+      "lib_key": "R_33",
+      "lcsc": "C25105",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF330JTCE",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "VREG_AVDD",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C3",
+      "value": "4.7µF",
+      "lib_key": "CAP_4U7",
+      "lcsc": "C380302",
+      "maker": "CCTC(三环)",
+      "mpn": "TCC0402X5R475M6R3AT",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C4",
+      "value": "4.7µF",
+      "lib_key": "CAP_4U7",
+      "lcsc": "C380302",
+      "maker": "CCTC(三环)",
+      "mpn": "TCC0402X5R475M6R3AT",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "CORE_1V1",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C5",
+      "value": "4.7µF",
+      "lib_key": "CAP_4U7",
+      "lcsc": "C380302",
+      "maker": "CCTC(三环)",
+      "mpn": "TCC0402X5R475M6R3AT",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "VREG_AVDD",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C6",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C7",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C8",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C9",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C10",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C11",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C12",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C13",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C14",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C15",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C16",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "CORE_1V1",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C17",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "CORE_1V1",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C18",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "CORE_1V1",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C19",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3_A",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "Y1",
+      "value": "12MHz CL10pF",
+      "lib_key": "XTAL_12M",
+      "lcsc": "C518157",
+      "maker": "LIMING(利明)",
+      "mpn": "3225-12.00-10-10-10/A",
+      "historical_code": "C114658",
+      "footprint": "3225-4P",
+      "pins": [
+        {
+          "name": "X1_1",
+          "net": "XTAL_IN",
+          "number": "1"
+        },
+        {
+          "name": "CASE_2",
+          "net": "GND",
+          "number": "2"
+        },
+        {
+          "name": "X2_3",
+          "net": "XTAL_OUT",
+          "number": "3"
+        },
+        {
+          "name": "CASE_4",
+          "net": "GND",
+          "number": "4"
+        }
+      ]
+    },
+    {
+      "ref": "R4",
+      "value": "1kΩ 1%",
+      "lib_key": "R_1K",
+      "lcsc": "C11702",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF1001TCE",
+      "historical_code": "C21190",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "XOUT",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "XTAL_OUT",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C20",
+      "value": "15pF C0G",
+      "lib_key": "CAP_15P",
+      "lcsc": "C696887",
+      "maker": "CCTC(三环)",
+      "mpn": "TCC0402COG150K500AT",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "XTAL_IN",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C21",
+      "value": "15pF C0G",
+      "lib_key": "CAP_15P",
+      "lcsc": "C696887",
+      "maker": "CCTC(三环)",
+      "mpn": "TCC0402COG150K500AT",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "XTAL_OUT",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "U3",
+      "value": "BME680",
+      "lib_key": "SENSOR_BME680",
+      "lcsc": "C125972",
+      "maker": "Bosch(博世)",
+      "mpn": "BME680",
+      "historical_code": "C200823",
+      "footprint": "LGA-8",
+      "pins": [
+        {
+          "name": "GND_1",
+          "net": "GND",
+          "number": "1"
+        },
+        {
+          "name": "CSB_2",
+          "net": "3V3",
+          "number": "2"
+        },
+        {
+          "name": "SDI_3",
+          "net": "I2C_SDA",
+          "number": "3"
+        },
+        {
+          "name": "SCK_4",
+          "net": "I2C_SCL",
+          "number": "4"
+        },
+        {
+          "name": "SDO_5",
+          "net": "GND",
+          "number": "5"
+        },
+        {
+          "name": "VDDIO_6",
+          "net": "3V3",
+          "number": "6"
+        },
+        {
+          "name": "GND_7",
+          "net": "GND",
+          "number": "7"
+        },
+        {
+          "name": "VDD_8",
+          "net": "3V3",
+          "number": "8"
+        }
+      ]
+    },
+    {
+      "ref": "C22",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "C23",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "U4",
+      "value": "ADS1115IDGSR",
+      "lib_key": "ADC_ADS1115",
+      "lcsc": "C37593",
+      "maker": "TI(德州仪器)",
+      "mpn": "ADS1115IDGSR",
+      "historical_code": "",
+      "footprint": "VSSOP-10",
+      "pins": [
+        {
+          "name": "ADDR_1",
+          "net": "GND",
+          "number": "1"
+        },
+        {
+          "name": "ALERT_2",
+          "net": "",
+          "number": "2"
+        },
+        {
+          "name": "GND_3",
+          "net": "GND",
+          "number": "3"
+        },
+        {
+          "name": "AIN0_4",
+          "net": "AIN0",
+          "number": "4"
+        },
+        {
+          "name": "AIN1_5",
+          "net": "AIN1",
+          "number": "5"
+        },
+        {
+          "name": "AIN2_6",
+          "net": "",
+          "number": "6"
+        },
+        {
+          "name": "AIN3_7",
+          "net": "",
+          "number": "7"
+        },
+        {
+          "name": "VDD_8",
+          "net": "3V3",
+          "number": "8"
+        },
+        {
+          "name": "SDA_9",
+          "net": "I2C_SDA",
+          "number": "9"
+        },
+        {
+          "name": "SCL_10",
+          "net": "I2C_SCL",
+          "number": "10"
+        }
+      ]
+    },
+    {
+      "ref": "C24",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "J2",
+      "value": "61000418221",
+      "lib_key": "CONN_HDR_1X4",
+      "lcsc": "C6095811",
+      "maker": "Wurth(伍尔特)",
+      "mpn": "61000418221",
+      "historical_code": "C2327",
+      "footprint": "SMD,P=2.54mm",
+      "pins": [
+        {
+          "name": "P1_1",
+          "net": "AIN0",
+          "number": "1"
+        },
+        {
+          "name": "P2_2",
+          "net": "GND",
+          "number": "2"
+        },
+        {
+          "name": "P3_3",
+          "net": "3V3",
+          "number": "3"
+        },
+        {
+          "name": "P4_4",
+          "net": "GND",
+          "number": "4"
+        }
+      ]
+    },
+    {
+      "ref": "J3",
+      "value": "61000418221",
+      "lib_key": "CONN_HDR_1X4",
+      "lcsc": "C6095811",
+      "maker": "Wurth(伍尔特)",
+      "mpn": "61000418221",
+      "historical_code": "C2327",
+      "footprint": "SMD,P=2.54mm",
+      "pins": [
+        {
+          "name": "P1_1",
+          "net": "AIN1",
+          "number": "1"
+        },
+        {
+          "name": "P2_2",
+          "net": "GND",
+          "number": "2"
+        },
+        {
+          "name": "P3_3",
+          "net": "3V3",
+          "number": "3"
+        },
+        {
+          "name": "P4_4",
+          "net": "GND",
+          "number": "4"
+        }
+      ]
+    },
+    {
+      "ref": "U5",
+      "value": "USBLC6-2SC6",
+      "lib_key": "USBLC6",
+      "lcsc": "C7519",
+      "maker": "ST(意法半导体)",
+      "mpn": "USBLC6-2SC6",
+      "historical_code": "",
+      "footprint": "SOT-23-6",
+      "pins": [
+        {
+          "name": "IO1_1",
+          "net": "DP",
+          "number": "1"
+        },
+        {
+          "name": "GND_2",
+          "net": "GND",
+          "number": "2"
+        },
+        {
+          "name": "IO2_3",
+          "net": "DM",
+          "number": "3"
+        },
+        {
+          "name": "IO2_4",
+          "net": "DM",
+          "number": "4"
+        },
+        {
+          "name": "VBUS_5",
+          "net": "VIN",
+          "number": "5"
+        },
+        {
+          "name": "IO1_6",
+          "net": "DP",
+          "number": "6"
+        }
+      ]
+    },
+    {
+      "ref": "R5",
+      "value": "27Ω",
+      "lib_key": "R_27",
+      "lcsc": "C25100",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF270JTCE",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "DP",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "USB_DP",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R6",
+      "value": "27Ω",
+      "lib_key": "R_27",
+      "lcsc": "C25100",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF270JTCE",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "DM",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "USB_DN",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "U6",
+      "value": "W25Q16JVSSIQ",
+      "lib_key": "FLASH",
+      "lcsc": "C82317",
+      "maker": "Winbond(华邦)",
+      "mpn": "W25Q16JVSSIQ",
+      "historical_code": "",
+      "footprint": "SOIC-8-208mil",
+      "pins": [
+        {
+          "name": "CS_1",
+          "net": "QSPI_SS",
+          "number": "1"
+        },
+        {
+          "name": "IO1_2",
+          "net": "QSPI_SD1",
+          "number": "2"
+        },
+        {
+          "name": "IO2_3",
+          "net": "QSPI_SD2",
+          "number": "3"
+        },
+        {
+          "name": "GND_4",
+          "net": "GND",
+          "number": "4"
+        },
+        {
+          "name": "IO0_5",
+          "net": "QSPI_SD0",
+          "number": "5"
+        },
+        {
+          "name": "CLK_6",
+          "net": "QSPI_SCLK",
+          "number": "6"
+        },
+        {
+          "name": "IO3_7",
+          "net": "QSPI_SD3",
+          "number": "7"
+        },
+        {
+          "name": "VCC_8",
+          "net": "3V3",
+          "number": "8"
+        }
+      ]
+    },
+    {
+      "ref": "C25",
+      "value": "100nF/16V X7R",
+      "lib_key": "CAP_100N",
+      "lcsc": "C1525",
+      "maker": "SAMSUNG(三星)",
+      "mpn": "CL05B104KO5NNNC",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "GND",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R7",
+      "value": "10kΩ 1%",
+      "lib_key": "R_10K",
+      "lcsc": "C25744",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF1002TCE",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "QSPI_SS",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "3V3",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R8",
+      "value": "10kΩ 1%",
+      "lib_key": "R_10K",
+      "lcsc": "C25744",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF1002TCE",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "RUN",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "3V3",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R9",
+      "value": "10kΩ 1%",
+      "lib_key": "R_10K",
+      "lcsc": "C25744",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF1002TCE",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "I2C_SDA",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "3V3",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R10",
+      "value": "10kΩ 1%",
+      "lib_key": "R_10K",
+      "lcsc": "C25744",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF1002TCE",
+      "historical_code": "",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "I2C_SCL",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "3V3",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "R11",
+      "value": "1kΩ 1%",
+      "lib_key": "R_1K",
+      "lcsc": "C11702",
+      "maker": "UNI-ROYAL(厚声)",
+      "mpn": "0402WGF1001TCE",
+      "historical_code": "C21190",
+      "footprint": "0402",
+      "pins": [
+        {
+          "name": "1_1",
+          "net": "QSPI_SS",
+          "number": "1"
+        },
+        {
+          "name": "2_2",
+          "net": "BOOT",
+          "number": "2"
+        }
+      ]
+    },
+    {
+      "ref": "J4",
+      "value": "61000418221",
+      "lib_key": "CONN_HDR_1X4",
+      "lcsc": "C6095811",
+      "maker": "Wurth(伍尔特)",
+      "mpn": "61000418221",
+      "historical_code": "C2327",
+      "footprint": "SMD,P=2.54mm",
+      "pins": [
+        {
+          "name": "P1_1",
+          "net": "3V3",
+          "number": "1"
+        },
+        {
+          "name": "P2_2",
+          "net": "GND",
+          "number": "2"
+        },
+        {
+          "name": "P3_3",
+          "net": "UART_TX",
+          "number": "3"
+        },
+        {
+          "name": "P4_4",
+          "net": "UART_RX",
+          "number": "4"
+        }
+      ]
+    },
+    {
+      "ref": "J5",
+      "value": "61000418221",
+      "lib_key": "CONN_HDR_1X4",
+      "lcsc": "C6095811",
+      "maker": "Wurth(伍尔特)",
+      "mpn": "61000418221",
+      "historical_code": "C2327",
+      "footprint": "SMD,P=2.54mm",
+      "pins": [
+        {
+          "name": "P1_1",
+          "net": "SWD_CLK",
+          "number": "1"
+        },
+        {
+          "name": "P2_2",
+          "net": "SWD_IO",
+          "number": "2"
+        },
+        {
+          "name": "P3_3",
+          "net": "RUN",
+          "number": "3"
+        },
+        {
+          "name": "P4_4",
+          "net": "GND",
+          "number": "4"
+        }
+      ]
+    },
+    {
+      "ref": "J6",
+      "value": "61000418221",
+      "lib_key": "CONN_HDR_1X4",
+      "lcsc": "C6095811",
+      "maker": "Wurth(伍尔特)",
+      "mpn": "61000418221",
+      "historical_code": "C2327",
+      "footprint": "SMD,P=2.54mm",
+      "pins": [
+        {
+          "name": "P1_1",
+          "net": "BOOT",
+          "number": "1"
+        },
+        {
+          "name": "P2_2",
+          "net": "GND",
+          "number": "2"
+        },
+        {
+          "name": "P3_3",
+          "net": "3V3",
+          "number": "3"
+        },
+        {
+          "name": "P4_4",
+          "net": "GND",
+          "number": "4"
+        }
+      ]
+    }
+  ]
+}

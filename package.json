@@ -1,0 +1,7 @@
+{
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  },
+  "name": "pcb-copilot-tests",
+  "private": true
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import json
 import pathlib
 from typing import Any
@@ -20,9 +21,9 @@ def _walk_files(root: pathlib.Path, max_files: int = 800) -> list[pathlib.Path]:
     for p in sorted(root.rglob("*")):
         if len(found) >= max_files:
             break
-        if any(part in SKIP_DIRS for part in p.parts):
+        if any(part.startswith(".") or part in SKIP_DIRS for part in p.relative_to(root).parts):
             continue
-        if p.is_file():
+        if p.is_file() and not p.is_symlink():
             found.append(p)
     return found
 
@@ -85,7 +86,9 @@ def scan_project(project_dir: str | pathlib.Path) -> dict[str, Any]:
     if not root.exists() or not root.is_dir():
         return {"ok": False, "error": f"目录不存在: {root}"}
 
-    files = _walk_files(root)
+    files = _walk_files(root,801)
+    if len(files)>800:
+        return {"ok":False,"error":"文件超过 800 个，请选择单个工程子目录以免检查遗漏"}
     eprj3 = [p for p in files if p.suffix.lower() == ".eprj3"]
     esch2 = [p for p in files if p.suffix.lower() == ".esch2"]
     epcb2 = [p for p in files if p.suffix.lower() == ".epcb2"]
@@ -110,7 +113,7 @@ def scan_project(project_dir: str | pathlib.Path) -> dict[str, Any]:
 
     boards = []
     if eprj3:
-        for e in eprj3[:12]:
+        for e in eprj3:
             bdir = e.parent
             boards.append({
                 "name": e.stem,
@@ -129,8 +132,8 @@ def scan_project(project_dir: str | pathlib.Path) -> dict[str, Any]:
         })
 
     # Parse schematic & PCB summaries (capped for speed)
-    sch_summaries = [parse_esch2_summary(p) for p in esch2[:12]]
-    pcb_summaries = [parse_epcb2_summary(p) for p in epcb2[:6]]
+    sch_summaries = [parse_esch2_summary(p) for p in esch2]
+    pcb_summaries = [parse_epcb2_summary(p) for p in epcb2]
 
     # Parse latest cam_audit
     cam_data = None
@@ -161,7 +164,61 @@ def scan_project(project_dir: str | pathlib.Path) -> dict[str, Any]:
             "size": p.stat().st_size,
         }
 
+    def read_csv(name):
+        path = root/name
+        if path.is_file() and not path.is_symlink():
+            with path.open(encoding="utf-8-sig",errors="replace") as stream:
+                return list(csv.DictReader(stream))
+        return []
+
+    variants = []
+    # Pick one coherent manufacturing directory per board. Never fill gaps from another board.
+    for board in boards or [{"name":root.name}]:
+        name = board["name"]
+        def matches(path):
+            return len(boards)<=1 or name in path.relative_to(root).parts
+        matches_gerber = [g for g in gerbers if matches(g) and _gerber_role(g)!="other"]
+        if not matches_gerber:
+            continue
+        directories = {g.parent for g in matches_gerber}
+        selected = min(directories,key=lambda d: ("production_HOLD" not in d.parts,
+                        -sum(g.parent==d for g in matches_gerber),str(d)))
+        layers = {_gerber_role(g):g for g in matches_gerber if g.parent==selected}
+        audit = next((a for a in cam_audits if matches(a) and a.parent==selected.parent),None)
+        if not audit:
+            audit = next((a for a in cam_audits if matches(a)),None)
+        try:
+            cam = json.loads(audit.read_text()) if audit else None
+        except (ValueError,OSError):
+            cam = None
+        variants.append(dict(name=name, gerber_layers=[dict(role=r,**rel_item(g)) for r,g in sorted(layers.items())],
+            cam_audit=cam,cam_audit_path=str(audit) if audit else None))
+    hold=next((p for p in files if p.name.startswith("HOLD") and p.suffix==".md"),None)
+    notice=hold.read_text(encoding="utf-8",errors="replace")[:4000] if hold else ""
+    excluded=[]
+    for tag,ref in re.findall(r"([A-Za-z0-9_-]+|顶板|底板|中板)\s+([A-Z]+\d+)\s*(?:必须)?(?:空装|DNP)",notice):
+        prefix={"顶板":"top","中板":"mid","底板":"bottom"}.get(tag,tag.lower())
+        candidates=[b["name"] for b in boards if b["name"].lower().split("_")[0]==prefix or b["name"]==tag]
+        excluded.append((candidates[0] if len(candidates)==1 else tag,ref))
+    dnp=[board+"."+ref for board,ref in excluded]
+    for src in sources:
+        src["dnp"]=dnp
+        for row in src["rows"]:
+            if not isinstance(row,dict):
+                continue
+            for board,ref in excluded:
+                if row.get("板卡")==board or board in src["rel"].split("/") or len(boards)==1:
+                    if ref in re.split(r"[,，;\s]+",row.get("位号") or row.get("Designator") or ""):
+                        src["error"]=f"此表含空装 {board}.{ref}，请改选过滤后的 BOM。"
+    internal = next((f for f in files if f.name=="erc_report.json"),None)
+    try:
+        checks = json.loads(internal.read_text()) if internal else {}
+    except (OSError,ValueError):
+        checks = {}
     return {
+        "internal":checks,
+        "variants": variants, "review": {"summary":read_csv("summary.csv"),"erc":read_csv("erc.csv"),
+        "notice":notice,"dnp":dnp}, "generated":(root/"report/summary.json").is_file(),
         "ok": True,
         "name": root.name,
         "root": str(root),
@@ -200,7 +257,8 @@ def _build_scene_3d(
     boards: list[dict[str, Any]],
 ) -> dict[str, Any]:
     boxes: list[dict[str, Any]] = []
-    source = "synthetic_fallback"
+    source = "未提供装配或板框数据"
+    warnings = []
     meta: dict[str, Any] = {}
 
     if collision_path and collision_path.exists():
@@ -228,47 +286,18 @@ def _build_scene_3d(
                     "color": palette.get(name, "#2d6a4f"),
                     "bounds": [x1, y1, z_base, x2, y2, z_base + 1.6],
                 })
-                boxes.append({
-                    "id": f"env_{name}",
-                    "label": f"{name} 器件包络",
-                    "group": idx,
-                    "kind": "envelope",
-                    "color": "#4f7cac",
-                    "bounds": [x1 + 1.2, y1 + 1.2, z_base + 1.6, x2 - 1.2, y2 - 1.2, z_base + max(2.2, (z2 - z1) * 0.42)],
-                })
-            # Add 4 brass standoffs between boards
-            if len(bboxes) >= 2:
-                xs = [7.1, 42.9]
-                ys = [3.05, 42.9]
-                top_z = float(z_levels[-1]) if z_levels else (len(bboxes) - 1) * 9.0
-                for sx in xs:
-                    for sy in ys:
-                        boxes.append({
-                            "id": f"spacer_{sx}_{sy}",
-                            "label": "M2 铜柱",
-                            "group": 0,
-                            "kind": "spacer",
-                            "color": "#d4a359",
-                            "bounds": [sx - 1.8, sy - 1.8, 1.6, sx + 1.8, sy + 1.8, top_z],
-                        })
-            # Add display module if Top board present
-            if "Top_RF_Display" in bboxes:
-                top_z = float(z_levels[-1]) if z_levels else 17.88
-                boxes.append({
-                    "id": "screen_st7789",
-                    "label": "1.54″ ST7789 IPS",
-                    "group": len(bboxes) - 1,
-                    "kind": "screen",
-                    "color": "#1c2541",
-                    "bounds": [9.25, 6.15, top_z + 1.7, 40.75, 39.85, top_z + 4.9],
-                })
+                if not col.get("components"):
+                    boxes.append(dict(id=f"env_{name}", label=f"{name} 器件范围",group=idx,
+                                      kind="envelope",color="#4f7cac",
+                                      bounds=[x1,y1,z_base+1.6,x2,y2,z_base+max(1.7,z2)]))
             meta = {
                 "groups": col.get("groups"),
                 "intersections_count": len(col.get("intersections") or []),
+                "clearance":col.get("clearance_check"),
                 "boolean_cross_group_tests": col.get("boolean_cross_group_tests"),
             }
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            warnings.append("装配包络数据读取失败")
 
     # 逐器件 3D 包络（生成器写入的 assembly_collision.json.components）
     if collision_path and collision_path.exists():
@@ -284,10 +313,10 @@ def _build_scene_3d(
                         "color": "#3d4a5c",
                         "bounds": [float(v) for v in bb],
                     })
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            warnings.append("器件包络数据读取失败")
 
-    if ports_path and ports_path.exists():
+    if ports_path and ports_path.exists() and not any(b["kind"]=="component" for b in boxes):
         try:
             pd = json.loads(ports_path.read_text(encoding="utf-8", errors="replace"))
             for pname, info in (pd.get("ports") or {}).items():
@@ -301,33 +330,26 @@ def _build_scene_3d(
                         "color": "#d9a441" if pname in ("J6", "J7", "J8") else "#3a506b",
                         "bounds": [float(v) for v in bb],
                     })
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            warnings.append("接口包络数据读取失败")
 
+        else:
+            source = ports_path.name + " · 仅接口包络" if not collision_path else source
+
+    if not boxes and outline_path:
+        try:
+            parsed = parse_gerber_rs274x(outline_path, max_primitives=1000)
+            bx1, by1, bx2, by2 = parsed["bbox_mm"]
+            if not parsed["segments"] or bx2 <= bx1 or by2 <= by1 or parsed["truncated"]:
+                raise ValueError("Incomplete outline")
+            source = f"gerber:{outline_path.name} · 仅外接框，厚度假设 1.6 mm"
+            boxes.append({
+                "id": "pcb_main", "label": boards[0]["name"] if boards else "Main PCB",
+                "group": 0, "kind": "pcb", "color": "#1f6f50",
+                "bounds": [bx1, by1, 0.0, bx2, by2, 1.6],
+            })
+        except (OSError, ValueError, TypeError, KeyError):
+            warnings.append("板框数据缺失或不完整")
     if not boxes:
-        bx1, by1, bx2, by2 = 0.0, 0.0, 50.0, 40.0
-        if outline_path and outline_path.exists():
-            try:
-                parsed = parse_gerber_rs274x(outline_path, max_primitives=1000)
-                bx1, by1, bx2, by2 = parsed["bbox_mm"]
-                source = f"gerber:{outline_path.name}"
-            except Exception:
-                pass
-        boxes.append({
-            "id": "pcb_main",
-            "label": boards[0]["name"] if boards else "Main PCB",
-            "group": 0,
-            "kind": "pcb",
-            "color": "#1f6f50",
-            "bounds": [bx1, by1, 0.0, bx2, by2, 1.6],
-        })
-        boxes.append({
-            "id": "mcu_pkg",
-            "label": "主控模块",
-            "group": 0,
-            "kind": "component",
-            "color": "#262b36",
-            "bounds": [bx1 + (bx2 - bx1) * 0.35, by1 + (by2 - by1) * 0.35, 1.6, bx1 + (bx2 - bx1) * 0.65, by1 + (by2 - by1) * 0.65, 4.4],
-        })
-
-    return {"source": source, "boxes": boxes, "meta": meta}
+        source = "无有效三维包络"
+    return {"source": source, "boxes": boxes, "meta": meta, "warnings": warnings}

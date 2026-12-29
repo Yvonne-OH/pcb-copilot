@@ -20,7 +20,8 @@ def parse_esch2_summary(path: pathlib.Path) -> dict[str, Any]:
     nets: set[str] = set()
     doc_meta: dict[str, Any] = {}
 
-    for lineno, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    pin_count, symbol_refs, current = Counter(), [], ""
+    for _lineno, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         line = raw.strip()
         if not line:
             continue
@@ -36,8 +37,14 @@ def parse_esch2_summary(path: pathlib.Path) -> dict[str, Any]:
             invalid_lines += 1
             continue
         rtype = str(head.get("type") or "UNKNOWN")
+        if rtype=="DOCHEAD":
+            current=body.get("uuid","")
+        if rtype=="PIN":
+            pin_count[current]+=1
+        if rtype=="ATTR" and body.get("key")=="Symbol" and body.get("value") in pin_count:
+            symbol_refs.append(body["value"])
         counts[rtype] += 1
-        if rtype == "DOCHEAD" and not doc_meta:
+        if rtype == "DOCHEAD" and body.get("docType")=="SCH_PAGE":
             doc_meta = {"docType": body.get("docType"), "editVersion": body.get("editVersion"), "uuid": body.get("uuid")}
         elif rtype == "PART":
             parts.append({"id": head.get("id"), "title": body.get("title")})
@@ -49,7 +56,7 @@ def parse_esch2_summary(path: pathlib.Path) -> dict[str, Any]:
             v = str(body.get("value") or "").strip()
             if k == "Designator" and v and v not in designators:
                 designators.append(v)
-            if k in ("Net", "Net Name") and v:
+            if k in ("NET","Net", "Net Name") and v:
                 nets.add(v)
         elif rtype == "WIRE" and body.get("net"):
             nets.add(str(body.get("net")))
@@ -61,16 +68,16 @@ def parse_esch2_summary(path: pathlib.Path) -> dict[str, Any]:
         "meta": doc_meta,
         "record_counts": dict(counts.most_common(16)),
         "total_records": sum(counts.values()),
-        "parts_count": counts.get("PART", 0),
+        "parts_count": counts.get("COMPONENT", 0),
         "wires_count": counts.get("WIRE", 0),
-        "pins_count": counts.get("PIN", 0),
+        "pins_count": sum(pin_count[k] for k in symbol_refs) or counts.get("PIN", 0),
         "texts_count": counts.get("TEXT", 0),
         "texts_missing_strikeout": texts_missing_strikeout,
         "invalid_lines": invalid_lines,
         "sample_designators": designators[:24],
         "named_nets_count": len(nets),
         "sample_nets": sorted(nets)[:24],
-        "schema_ok": invalid_lines == 0 and texts_missing_strikeout == 0,
+        "schema_ok": bool(doc_meta) and invalid_lines == 0 and texts_missing_strikeout == 0,
     }
 
 
@@ -99,9 +106,10 @@ def parse_epcb2_summary(path: pathlib.Path) -> dict[str, Any]:
             continue
         rtype = str(head.get("type") or "UNKNOWN")
         counts[rtype] += 1
-        if rtype == "DOCHEAD" and not doc_meta:
+        if rtype == "DOCHEAD" and body.get("docType")=="PCB":
             doc_meta = {"docType": body.get("docType"), "editVersion": body.get("editVersion"), "uuid": body.get("uuid")}
         if isinstance(body, dict):
+            if body.get("netName"): nets.add(body["netName"])
             if body.get("net"):
                 nets.add(str(body["net"]))
             if isinstance(body.get("layerId"), int):
@@ -110,7 +118,7 @@ def parse_epcb2_summary(path: pathlib.Path) -> dict[str, Any]:
     return {
         "file": str(path),
         "name": path.name,
-        "board_hint": path.parents[2].name if len(path.parents) >= 3 and path.parent.parent.name == "sch" else path.parent.name,
+        "board_hint": path.parent.parent.name,
         "meta": doc_meta,
         "record_counts": dict(counts.most_common(16)),
         "total_records": sum(counts.values()),
@@ -125,7 +133,7 @@ def parse_epcb2_summary(path: pathlib.Path) -> dict[str, Any]:
     }
 
 
-def parse_gerber_rs274x(path: pathlib.Path, max_primitives: int = 12000) -> dict[str, Any]:
+def parse_gerber_rs274x(path: pathlib.Path, max_primitives: int = 150000) -> dict[str, Any]:
     """Lightweight RS-274X Gerber parser returning strokes/arcs/flashes in mm."""
     text = path.read_text(encoding="utf-8", errors="replace")
     dec_x, dec_y = 5, 5
@@ -233,7 +241,7 @@ def parse_gerber_rs274x(path: pathlib.Path, max_primitives: int = 12000) -> dict
                 touch(nx, ny)
         cur_x, cur_y = nx, ny
 
-    bbox = [round(min_x, 3), round(min_y, 3), round(max_x, 3), round(max_y, 3)] if min_x < float("inf") else [0, 0, 40, 40]
+    bbox = [round(min_x, 3), round(min_y, 3), round(max_x, 3), round(max_y, 3)] if min_x < float("inf") else None
     return {
         "file": path.name,
         "apertures_count": len(apertures),

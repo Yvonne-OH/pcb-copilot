@@ -14,10 +14,11 @@ def main() -> int:
     errors: list[str] = []
 
     required = [
-        "README.md",
+        "README.md", "REVIEW.md", "scripts/test_review.py", "scripts/check_web.cjs",
         "LICENSE",
         ".gitignore",
-        "start.sh",
+        "start.sh", "run-local.sh", "web/studio.js", "web/bom.js", "server/studio.py",
+        "scripts/repro_comparison.py","scripts/native_review.py","server/readback.py","scripts/verify_runtime.py","scripts/local_service.py",
         "server/__init__.py",
         "server/__main__.py",
         "server/app.py",
@@ -26,12 +27,13 @@ def main() -> int:
         "server/parsers.py",
         "server/eda_bridge.py",
         "server/workflow_runner.py",
-        "server/hw_catalog.py",
+        "server/hw_catalog.py", "server/candidates.json", "server/sensor_pins.py",
+        "server/sensor_layout.py", "scripts/test_pin_profile.py", "docs/PINS.md",
         "server/hw_generator.py",
         "server/workflow_defs.py",
         "server/workflow_engine.py",
         "scripts/smoke_oneclick.py",
-        "samples/demo-sensor-board/Demo_Sensor.eprj3",
+        "samples/demo-sensor-board/Project.eprj3",
         "samples/demo-sensor-board/sch/Schematic1/P1.esch2",
         "samples/demo-sensor-board/gerber/Gerber_BoardOutlineLayer.GKO",
         "samples/demo-sensor-board/gerber/Gerber_TopLayer.GTL",
@@ -110,8 +112,8 @@ def main() -> int:
     try:
         sys.path.insert(0, str(ROOT))
         from server import workflow_defs  # noqa: E402
-        for cid in ("sensor_hub", "mcu_core", "power_board", "motor_driver", "carrier",
-                    "hmi_board", "wireless", "daq", "led_driver", "custom"):
+        from server.hw_catalog import CATEGORY_INDEX
+        for cid in CATEGORY_INDEX:
             wf = workflow_defs.build_workflow(cid, {"interfaces": ["USB", "I2C"]})
             ids = {n["id"] for n in wf["nodes"]}
             if len(wf["nodes"]) < 11:
@@ -120,17 +122,11 @@ def main() -> int:
                 if e["from"] not in ids or e["to"] not in ids:
                     errors.append(f"workflow {cid}: 非法边 {e}")
             # 拓扑无环校验
-            deps = {n["id"]: [d for d in n["deps"] if d in ids] for n in wf["nodes"]}
-            seen: set[str] = set()
-            stack = list(ids)
-            while stack:
-                cur = stack.pop()
-                if cur in seen:
-                    continue
-                seen.add(cur)
-                stack.extend(deps[cur])
-            if len(seen) != len(ids):
-                errors.append(f"workflow {cid}: 依赖图存在环")
+            from graphlib import TopologicalSorter
+            deps = {n["id"]:n["deps"] for n in wf["nodes"]}
+            order = tuple(TopologicalSorter(deps).static_order())
+            if set(order)!=ids or len(ids)!=len(wf["nodes"]):
+                errors.append(f"workflow {cid}: dangling dependency or duplicate node")
             if not wf["critical_path"]:
                 errors.append(f"workflow {cid}: 关键路径为空")
     except Exception as exc:  # pragma: no cover

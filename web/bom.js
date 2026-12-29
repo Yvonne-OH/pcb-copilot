@@ -24,9 +24,9 @@
     }
     const qty = Number(r.Quantity ?? r.Qty ?? r["数量"]);
     return {id, qty, board: r.Board || r["板卡"] || "本板", refs: r.Designator || r["位号"],
-      part: r.Value || r.Comment || r["物料"] || r["Manufacturer Part"], footprint: r.Footprint || r["封装"],
-      maker: r.Manufacturer, code: r["Supplier Part"] || r["LCSC_候选"] || r["料号"],
-      note: r.Note || r["备注"], prices: [parsePrice(r.UnitPrice_CNY ?? r["单价"])]};
+      part: r["值"] || r["型号"] || r.Value || r.Comment || r["物料"] || r["Manufacturer Part"], footprint: r.Footprint || r["封装"],
+      maker: r["厂牌"] || r.Manufacturer, code: r["Supplier Part"] || r["LCSC_候选"] || r["料号"],
+      note: r.Note || r["备注"], prices: [parsePrice(r["估计单价元"] ?? r.UnitPrice_CNY ?? r["单价"])]};
   }
 
   function loadSource() {
@@ -44,9 +44,9 @@
       invalid ? "数量缺失或无效，请检查 Quantity、Qty 或数量列。" : "");
     el("Body").hidden = !!error;
     csv.disabled = json.disabled = !!error;
-    el("Message").textContent = error || (isLab() ?
+    el("Message").textContent = error || (src.dnp?.length ? "HOLD · "+src.dnp.join(" / ")+" 空装。 " : "") + (isLab() ?
       "工程报价快照 · A/B 含替代料估价，须复核。按单套用量摊算，未计起订、运费和贴装。" :
-      "按 CSV 单价估算，空白表示缺价。") + " 核算和导出仅含筛选结果。改价仅在本次加载有效。";
+      "按 CSV 估价，空白表示缺价。生成的候选物料禁止直接采购。") + " 核算和导出仅含筛选结果。改价仅在本次加载有效。";
     if (!error) render();
   }
 
@@ -76,7 +76,7 @@
         edited:edits.has(key(i)), note:i.note, original:current().rows[i.id]});
     }
     if (![pieces,total,unit].every(Number.isSafeInteger)) return null;
-    return {project, source:current().rel, plan:isLab() ? plan.selectedOptions[0].text : "CSV",
+    return {project,hold:"HOLD",dnp:current().dnp || [], source:current().rel, plan:isLab() ? plan.selectedOptions[0].text : "CSV",
       sets, pieces, unpriced, quoted_per_set_fen:unit, quoted_batch_fen:total,
       board_totals_fen:Object.fromEntries(groups), lines};
   }
@@ -91,7 +91,7 @@
       return;
     }
     const {quoted_per_set_fen:unit, quoted_batch_fen:total, lines, pieces, unpriced} = report;
-    for (const [label, amount] of [["已报价 · 单套",money(unit)],["已报价 · 批量",money(total)],
+    for (const [label, amount] of [["估价 · 单套",money(unit)],["估价 · 批量",money(total)],
       ["物料行 / 总件数",lines.length + " / " + pieces],["待询价 · 件",unpriced]]) {
       const box = document.createElement("div"), strong = document.createElement("strong");
       strong.textContent = amount;
@@ -157,10 +157,10 @@
     let body = JSON.stringify(r,null,2);
     if (format === "csv") {
       const data = [["Board","Designator","Value","Footprint","Manufacturer","Supplier Part","Qty","Sets",
-        "BatchQty","UnitPrice_CNY","BatchSubtotal_CNY","Status","Plan","Note"], ...r.lines.map(i =>
+        "BatchQty","UnitPrice_CNY","BatchSubtotal_CNY","Status","Plan","Note","DNP","Release"], ...r.lines.map(i =>
         [i.board,i.refs,i.part,i.footprint,i.maker,i.code,i.qty_per_set,r.sets,i.qty,i.price_cny,
           i.subtotal_fen == null ? "" : (i.subtotal_fen / 100).toFixed(2),
-          i.price_cny == null ? "待询价" : i.edited ? "手动单价" : "已报价",r.plan,i.note])];
+          i.price_cny == null ? "待询价" : i.edited ? "手动单价" : "估价",r.plan,i.note,r.dnp.join(","),"HOLD"])];
       body = "\ufeff" + data.map(row => row.map(quote).join(",")).join("\r\n");
     }
     const a = document.createElement("a");

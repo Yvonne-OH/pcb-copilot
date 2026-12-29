@@ -10,6 +10,7 @@ Supports:
 from __future__ import annotations
 
 import json
+import urllib.parse
 import os
 import urllib.error
 import urllib.request
@@ -87,10 +88,16 @@ def resolve_config(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     provider = str(cfg.get("provider") or "deepseek").lower()
     preset = PRESETS.get(provider, PRESETS["custom"])
     protocol = str(cfg.get("protocol") or preset["protocol"]).lower()
+    if protocol not in {"openai","anthropic","gemini","ollama"}:
+        raise ValueError("不支持的模型协议")
     base_url = str(cfg.get("base_url") or preset["base_url"]).rstrip("/")
+    endpoint = urllib.parse.urlsplit(base_url)
+    if (any(c.isspace() for c in base_url) or chr(92) in base_url or not endpoint.hostname or endpoint.username is not None or endpoint.query or endpoint.fragment or
+            not (endpoint.scheme=="https" or (endpoint.scheme=="http" and endpoint.hostname in {"127.0.0.1","localhost","::1"}))):
+        raise ValueError("模型地址仅允许 HTTPS 或本地回环 HTTP，禁止嵌入凭据或查询参数")
     model = str(cfg.get("model") or preset["model"])
     api_key = str(cfg.get("api_key") or "").strip()
-    if not api_key and preset.get("env_key"):
+    if not api_key and preset.get("env_key") and base_url==preset["base_url"].rstrip("/") and not cfg.get("offline"):
         api_key = os.environ.get(preset["env_key"], "").strip()
     return {
         "provider": provider,
@@ -106,13 +113,27 @@ def _http_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeo
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8", errors="replace"))
+        class Direct(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self,*args):
+                return None
+        with urllib.request.build_opener(Direct()).open(req, timeout=timeout) as resp:
+            limit = 4 * 1024 * 1024
+            raw = resp.read(limit + 1)
+            if len(raw)>limit:
+                raise ValueError("模型响应过大")
+            return json.loads(raw.decode("utf-8", errors="replace"))
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")[:500]
-        raise RuntimeError(f"HTTP {exc.code}: {body}") from exc
-    except Exception as exc:
-        raise RuntimeError(str(exc)) from exc
+        raise RuntimeError(f"模型服务返回 HTTP {exc.code}") from None
+    except Exception:
+        raise RuntimeError("模型服务不可用或响应超时") from None
+
+
+def _answer(rc,text):
+    if not isinstance(text,str) or not text.strip():
+        raise RuntimeError("模型未返回有效文本")
+    if rc["api_key"]:
+        text=text.replace(rc["api_key"],"[redacted]")
+    return {"ok":True,"provider":rc["provider"],"model":rc["model"],"text":text}
 
 
 def chat_completion(
@@ -122,14 +143,16 @@ def chat_completion(
     temperature: float = 0.2,
     timeout: int = 45,
 ) -> dict[str, Any]:
+    if (cfg or {}).get("offline"):
+        raise RuntimeError("离线模式禁止调用模型")
     rc = resolve_config(cfg)
     protocol = rc["protocol"]
     base = rc["base_url"]
     model = rc["model"]
     key = rc["api_key"]
 
-    if protocol in ("openai", "ollama") and protocol == "openai":
-        if not key and "127.0.0.1" not in base and "localhost" not in base:
+    if protocol == "openai":
+        if not key and urllib.parse.urlsplit(base).hostname not in {"127.0.0.1","localhost","::1"}:
             raise RuntimeError(f"未配置 API Key（{rc['provider']}），请在设置页填写或配置环境变量。")
         headers = {"Content-Type": "application/json"}
         if key:
@@ -142,7 +165,7 @@ def chat_completion(
         }
         raw = _http_json(url, payload, headers, timeout=timeout)
         text = raw["choices"][0]["message"]["content"]
-        return {"ok": True, "provider": rc["provider"], "model": model, "text": text, "usage": raw.get("usage")}
+        return _answer(rc,text)
 
     if protocol == "ollama":
         url = f"{base}/api/chat"
@@ -153,7 +176,7 @@ def chat_completion(
         }
         raw = _http_json(url, payload, {"Content-Type": "application/json"}, timeout=timeout)
         text = (raw.get("message") or {}).get("content") or ""
-        return {"ok": True, "provider": rc["provider"], "model": model, "text": text}
+        return _answer(rc,text)
 
     if protocol == "anthropic":
         if not key:
@@ -174,12 +197,12 @@ def chat_completion(
         raw = _http_json(url, payload, headers, timeout=timeout)
         blocks = raw.get("content") or []
         text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-        return {"ok": True, "provider": rc["provider"], "model": model, "text": text, "usage": raw.get("usage")}
+        return _answer(rc,text)
 
     if protocol == "gemini":
         if not key:
             raise RuntimeError("未配置 Gemini API Key。")
-        url = f"{base}/models/{model}:generateContent?key={key}"
+        url = f"{base}/models/{model}:generateContent"
         contents = [
             {
                 "role": "model" if m["role"] == "assistant" else "user",
@@ -193,11 +216,11 @@ def chat_completion(
             "contents": contents,
             "generationConfig": {"temperature": temperature},
         }
-        raw = _http_json(url, payload, {"Content-Type": "application/json"}, timeout=timeout)
+        raw = _http_json(url, payload, {"Content-Type": "application/json","x-goog-api-key":key}, timeout=timeout)
         cands = raw.get("candidates") or []
         parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
         text = "".join(p.get("text", "") for p in parts)
-        return {"ok": True, "provider": rc["provider"], "model": model, "text": text}
+        return _answer(rc,text)
 
     raise RuntimeError(f"Unsupported AI protocol: {protocol}")
 

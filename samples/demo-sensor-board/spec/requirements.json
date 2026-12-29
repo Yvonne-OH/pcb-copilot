@@ -1,0 +1,49 @@
+{
+  "generated_at": "2026-12-29T10:33:07",
+  "category": {
+    "id": "sensor_hub",
+    "name": "传感器采集板",
+    "tagline": "多路传感 + ADC + 本地预处理，适合环境/工况/医疗监测"
+  },
+  "wish": "温湿度采集，USB、UART、I2C",
+  "params": {
+    "sensor_type": "温湿度/气压/VOC",
+    "channels": 2,
+    "mcu": "RP2350B",
+    "mode": "auto",
+    "name": "Demo_Sensor",
+    "board_length": 100,
+    "board_width": 90,
+    "layers": 2,
+    "vin": "USB-5V",
+    "vcore": "3.3V",
+    "max_current": 1.0,
+    "interfaces": [
+      "USB",
+      "UART",
+      "I2C"
+    ],
+    "mounting_holes": true,
+    "impedance_control": false,
+    "temp_grade": "工业级 -40~85℃"
+  },
+  "board": {
+    "name": "Demo_Sensor",
+    "length_mm": 100.0,
+    "width_mm": 90.0,
+    "layers": 2,
+    "thickness_mm": 1.6,
+    "mounting_holes": true
+  },
+  "metrics": {
+    "components": 53,
+    "nets": 33,
+    "layers": 2,
+    "interfaces": [
+      "USB",
+      "UART",
+      "I2C"
+    ],
+    "temp_grade": "工业级 -40~85℃"
+  }
+}

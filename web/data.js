@@ -1,83 +1,4 @@
 window.PCB_COPILOT_DATA = {
-  repoUrl: "https://github.com/Yvonne-OH/pcb-copilot",
-  labRepoUrl: "https://github.com/Yvonne-OH/Lab2350",
-  labV439Url: "https://github.com/Yvonne-OH/Lab2350/tree/main/docs/hardware/RP2350B-MINI-A/V4.3.9",
-  labCommitUrl: "https://github.com/Yvonne-OH/Lab2350/commit/af73b4e7cd22e7bc1296fe6b3950ddb641a32f95",
-
-  kpis: [
-    { label: "SCH↔PCB 逐脚核对", value: "827", sub: "零差异 · 保留空网", led: "green" },
-    { label: "跨板对插触点", value: "100/100", sub: "20 + 40 + 40 同网映射", led: "green" },
-    { label: "原生 DRC / 飞线", value: "0 / 0", sub: "V3 65 条 → V4.3.9 归零", led: "green" },
-    { label: "Gerber 实铜网络", value: "120", sub: "开/短/漏均 0（三板 207）", led: "green" },
-    { label: "STEP 3D 实体", value: "1,191", sub: "43 项插拔包络无碰撞", led: "amber" },
-    { label: "最低单套 BOM", value: "¥207.50", sub: "方案 A · 58 行 / 166 件", led: "blue" }
-  ],
-
-  wishes: [
-    {
-      id: "align-leds",
-      label: "V4.3.9 外露灯位与丝印对齐",
-      prompt: "把底板外露区的两颗指示灯和 R55 向内对齐，下面驱动件跟上方灯珠对正，三个 MCX 接口名称横排居中，保持 7.92 mm 间距。",
-      stages: ["S0", "S1", "S2", "S4", "S5", "S6", "S7", "S8"],
-      deltas: [
-        { k: "D7 / D6 / R55", v: "Y 58.23 → 57.40 mm (-0.83)" },
-        { k: "R41 / R40", v: "Y 57.72 → 57.40 mm (-0.32)" },
-        { k: "Q1 / R7", v: "Y 55.76 → 53.92 mm (-1.84)" },
-        { k: "LED 贴装角", v: "D6/D7 旋转 0° → 180°（已告警）" },
-        { k: "ESP_5V_EN 实铜间距", v: "0.119866 → 0.120563 mm PASS" }
-      ],
-      image: "../assets/lab2350/mcx-led-compare.png",
-      caption: "V4.3.8 与 V4.3.9 同视角对照：MCX 间距保持 7.92 mm，STAT / PWR / RP USB 横排齐平。",
-      caveat: "HOLD：D6/D7 已旋转 180°，贴片前须核对 PickAndPlace.csv 与料带方向；正面一处丝印距过孔孔边约 0.00915 mm 待板厂确认。"
-    },
-    {
-      id: "side-ports",
-      label: "V4.3.8 四口 90° 侧插与 MCX 拉宽",
-      prompt: "把 J5–J8 四个接口全部改成 90° 沿短边侧插，尽可能拉开三个 MCX 的距离，解决相邻阻焊连窗。",
-      stages: ["S0", "S1", "S2", "S4", "S5", "S6", "S7", "S8"],
-      deltas: [
-        { k: "MCX 相邻中心距", v: "7.30 → 7.92 mm (+0.62)" },
-        { k: "6 mm 方形座体净距", v: "1.30 → 1.92 mm" },
-        { k: "Ø6.50 插头包络净距", v: "0.80 → 1.42 mm" },
-        { k: "相邻地焊盘铜间距", v: "0.06 → 0.68 mm" },
-        { k: "阻焊开窗间距", v: "-0.0416 → +0.5784 mm（分开）" }
-      ],
-      image: "../assets/lab2350/j5-j8-compare.png",
-      caption: "J5–J8 短边侧插局部同尺度对照：地脚阻焊由连窗彻底转为独立开窗。",
-      caveat: "HOLD：四个侧插座采用简化 STEP 模型；若实物插头包胶直径达 Ø8.00 mm 将重叠 0.08 mm，须实物试插。"
-    },
-    {
-      id: "shorten-5mm",
-      label: "V4.3.5 底板接口端缩短 5 mm",
-      prompt: "只缩短底板 J5–J8 接口端 5.00 mm，顶板、中板、三板共轴安装孔和模拟前端保持不变。",
-      stages: ["S0", "S1", "S2", "S4", "S5", "S6", "S7", "S8"],
-      deltas: [
-        { k: "Bottom_IO 外框尺寸", v: "42.00 × 72.05 → 67.05 mm" },
-        { k: "三板共轴 NPTH 孔", v: "(7.10/42.90, 3.05/42.90) 锁定" },
-        { k: "冲突预检拦截", v: "拒绝会切焊盘的移孔方案" },
-        { k: "板间连接器映射", v: "100/100 同网未破坏" }
-      ],
-      image: "../assets/lab2350/short-edge-top.png",
-      caption: "缩短后的 42.00 × 67.05 mm 底板接口短边俯视图。",
-      caveat: "HOLD：RP USB 与接口壳体 Y 向投影余量仅 0.16 mm，需带壳与实际线缆联调确认。"
-    },
-    {
-      id: "esp32-c5",
-      label: "V4.3.4 切换微雪 ESP32-C5-Zero",
-      prompt: "顶板开发板更换为微雪 ESP32-C5-Zero 无排针版，同步更新封装、天线净空窗与供电保护（LM66100 + TPS2553）。",
-      stages: ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"],
-      deltas: [
-        { k: "开发板切换", v: "ESP32-C3 → ESP32-C5-Zero (SKU 34599)" },
-        { k: "天线四层净空铣窗", v: "13.85 × 5.65 mm · 铜交叠 0 mm²" },
-        { k: "供电与防反灌升级", v: "SS14 → LM66100 · U3 → TPS2553" },
-        { k: "三板原生 DRC", v: "Top 0 / Mid 0 / Bottom 0" }
-      ],
-      image: "../assets/lab2350/esp32-c5-alignment.png",
-      caption: "ESP32-C5-Zero 封装对位核查：P4 位置按微雪背面照片仿射拟合（残差约 0.075 mm）。",
-      caveat: "HOLD：4.75 V 输入时 +5V_ESP ≥4.6 V 压降、限流、温升及双频 Wi-Fi 6 / BLE 整机射频均待实物验证。"
-    }
-  ],
-
   gallery: [
     { src: "../assets/lab2350/mcx-led-compare.png", title: "MCX 与灯位改前改后", desc: "V4.3.8 → V4.3.9 同视角基准对照" },
     { src: "../assets/lab2350/short-edge-top.png", title: "四口短边俯视", desc: "CH1 IN · CH2 IN · AWG OUT · J5" },
@@ -87,181 +8,6 @@ window.PCB_COPILOT_DATA = {
     { src: "../assets/lab2350/bottom-gerber-front.png", title: "底板正面实导 Gerber", desc: "120 命名网络 · 开/短/漏均 0" },
     { src: "../assets/lab2350/esp32-c5-alignment.png", title: "ESP32-C5-Zero 对位", desc: "18×28 mm · 天线窗四层无铜" },
     { src: "../assets/lab2350/j5-j8-compare.png", title: "J5–J8 局部对照", desc: "阻焊开窗 -0.0416 → +0.5784 mm" }
-  ],
-
-  stages: [
-    {
-      id: "S0",
-      phase: "Plan",
-      name: "需求解析与边界锁定",
-      short: "需求解析",
-      x: 42, y: 120,
-      inputs: "自然语言许愿指令、交接文档、当前版本基线",
-      outputs: "change_spec、锁定边界清单、只读/写入授权标记",
-      tools: "需求拆解模板 · 约束核对表",
-      gates: ["明确允许移动器件清单", "明确禁止修改的孔位/板框/模拟区", "明确不含未授权下单与发布"],
-      fail: "边界模糊或与授权冲突时立即追问，不进入写操作。",
-      caseNote: "V4.3.9 将“灯位更居中”精确拆解为 D7/D6/R55 下移 0.83 mm、R40/R41 对齐 57.40 mm、Q1/R7 下移 1.84 mm，锁定四口与安装孔不动。",
-      logs: [
-        ["cmd", "$ pcb-copilot parse --wish '对齐外露 LED、驱动件与 MCX 丝印'"],
-        ["ok",  "✓ locked: outline=42.00x67.05mm, NPTH=4x Ø2.20mm, ports=J5..J8"],
-        ["ok",  "✓ movable: [D6, D7, R55, R40, R41, Q1, R7] (7 parts)"],
-        ["warn","! policy: digital-review only · NO auto-order / NO auto-publish"]
-      ]
-    },
-    {
-      id: "S1",
-      phase: "Guard",
-      name: "基线盘点与安全备份",
-      short: "备份守卫",
-      x: 158, y: 120,
-      inputs: "工程目录 (.eprj3)、规则、配套脚本、上版交付",
-      outputs: "带时间戳备份目录、SHA256SUMS、只读基线快照",
-      tools: "lceda-pro doctor · session list · lceda_session_guard.py",
-      gates: ["确认未抢占用户 GUI 窗口", "备份文件数与 SHA-256 校验通过", "所有编辑仅在隔离副本打开"],
-      fail: "ABORT_NO_MUTATION：任一冲突或备份失败直接终止，源工程零写入。",
-      caseNote: "V4.3.8 改前创建 backups/438_20261227_141640 并通过 244 项 SHA-256 复核；V4 改前保留 307 项 V3 完整回退点。",
-      logs: [
-        ["cmd", "$ lceda-pro doctor && lceda-pro session list"],
-        ["ok",  "✓ JLCEDA Pro 4.1.140.8cc86230 ready · 0 active user conflicts"],
-        ["cmd", "$ python3 scripts/lceda_session_guard.py backup --src projects --dst backups --tag v439"],
-        ["ok",  "✓ backup verified: 244/244 SHA-256 matched · isolated copy opened"]
-      ]
-    },
-    {
-      id: "S2",
-      phase: "Plan",
-      name: "约束与方案建模",
-      short: "约束建模",
-      x: 274, y: 120,
-      inputs: "基线快照、器件数据手册、机械/射频包络",
-      outputs: "高速 SI 约束表、移件方案、净空预算",
-      tools: "数据手册 · 包络几何脚本",
-      gates: ["安装孔/板框/天线窗无硬冲突", "插头直径与模型误差假设显式写出"],
-      fail: "HOLD_CONFLICT_REPORT：发现硬冲突即停机报告（如 V4.3.5 预检拦下会切断焊盘的移孔方案）。",
-      caseNote: "V4.3.5 缩短底板预检发现移孔方案会切断贴片焊盘且 J6–J8 落到板外，立即停机输出冲突报告，避免盲改。",
-      logs: [
-        ["cmd", "$ pcb-copilot check-constraints --preset bottom-5mm"],
-        ["warn","! candidate MH3/MH4 shift rejected: intersects SMD pads & J6-J8 PTH"],
-        ["ok",  "✓ accepted constraint: keep NPTH (7.10/42.90, 3.05/42.90), trim +Y end only"],
-        ["ok",  "✓ MCX envelope sensitivity: Ø6.50 -> 1.42mm, Ø7.50 -> 0.42mm, Ø8.00 -> -0.08mm"]
-      ]
-    },
-    {
-      id: "S3",
-      phase: "Build",
-      name: "原理图与库件同步",
-      short: "原理图同步",
-      x: 390, y: 120,
-      inputs: "方案变更、.esch2 源数据、选型器件库",
-      outputs: "通过格式校验的原理图、逐脚网表基线",
-      tools: "lceda-pro format validate · waitForAllDocsConsistent",
-      gates: ["format validate 零错误/零警告", "补齐 TEXT.strikeout 等必填字段", "导出双网表并保留空网快照"],
-      fail: "回流 S3 修复缺失字段或属性差异，禁止跳过直接强推 PCB。",
-      caseNote: "V4 将 Bottom 拆为 3 页清晰功能图，ERC 警告 710 → 6；V4.3.4 同步更新 LM66100 / TPS2553 与 ESP32-C5-Zero 引脚映射。",
-      logs: [
-        ["cmd", "$ lceda-pro format validate --file Bottom_IO/P1.esch2"],
-        ["ok",  "✓ schema valid · TEXT.strikeout verified · 0 errors / 0 warnings"],
-        ["cmd", "$ pcb-copilot snapshot-netlist --boards Top,Mid,Bottom"],
-        ["ok",  "✓ 827 pins captured (Top 107 · Mid 215 · Bottom 505) incl. NC nets"]
-      ]
-    },
-    {
-      id: "S4",
-      phase: "Build",
-      name: "布局与器件调整",
-      short: "布局调整",
-      x: 506, y: 120,
-      inputs: "网表基线、移件计划、丝印对齐要求",
-      outputs: "新器件坐标/角度、极性旋转变更日志",
-      tools: "pcb_PrimitiveComponent.modify · get() 强制回读",
-      gates: ["每次 modify 后必须按 ID 重新 get() 校验", "极性件旋转同步标记 PickAndPlace 复核"],
-      fail: "坐标偏移或碰撞时回退至 S2 重新分配走廊。",
-      caseNote: "V4.3.9 共移 7 颗器件，D6/D7 从 0° 旋转至 180°，全部经过 modify + get() 二次核对。",
-      logs: [
-        ["cmd", "$ lceda-pro invoke --fn eda.pcb_PrimitiveComponent.modify --refs D6,D7,R55"],
-        ["ok",  "✓ applied dy=-0.83mm, D6/D7 rot 0° -> 180°"],
-        ["cmd", "$ lceda-pro invoke --fn eda.pcb_PrimitiveComponent.get --verify"],
-        ["ok",  "✓ readback exact match: 7/7 coords, layers & pad nets confirmed"]
-      ]
-    },
-    {
-      id: "S5",
-      phase: "Build",
-      name: "布线、圆弧与铺铜",
-      short: "布线圆弧",
-      x: 622, y: 120,
-      inputs: "更新后布局、高速 SI 与回流约束表",
-      outputs: "已重铺并落盘的 .epcb2 工程",
-      tools: "PCB_PrimitiveArc.create · rebuildAllCopperRegions · save",
-      gates: ["逐网核验 L1/L15/L16/L2 防层互换", "圆弧满足 t=R·tan(θ/2) 退距约束", "保存前全板重铺并核对文件哈希"],
-      fail: "间距不足或布线拥堵时回退 S4 微调无源件位置。",
-      caseNote: "V4.1 底板全改原生相切圆弧，U22 时钟底板段 95.3 → 35.7 mm；V4.3.9 修复回环中将 ESP_5V_EN 拐点左移 0.18 mm。",
-      logs: [
-        ["cmd", "$ lceda-pro invoke --fn eda.pcb_PrimitiveArc.audit"],
-        ["ok",  "✓ layer stack verified: L1/GTL · L15/G1 · L16/G2 · L2/GBL (no L2↔L16 swap)"],
-        ["cmd", "$ lceda-pro invoke --fn eda.pcb_PrimitivePour.rebuildAllCopperRegions"],
-        ["ok",  "✓ copper rebuilt · saved · disk sha256 updated"]
-      ]
-    },
-    {
-      id: "S6",
-      phase: "Verify",
-      name: "多维自动核验与修复回环",
-      short: "多维核验",
-      x: 738, y: 120,
-      inputs: "关闭重开后的工程会话、实导 Gerber 包",
-      outputs: "DRC 报告、cam_audit.json、丝印净空 JSON、线长对比",
-      tools: "PCB_Drc.check · gerber_continuity_summary.py · 丝印求交",
-      gates: ["SCH↔PCB 逐脚差异 = 0", "跨板 100/100 同网", "原生 DRC = 0 且飞线 = 0", "Gerber 开/短/漏 = 0", "丝印压开窗面积 = 0"],
-      fail: "携精确坐标/网名自动回流 S4/S5 修复（上限 5 轮），严禁删规则。",
-      caseNote: "V4.3.9 首轮 DRC=0 但实铜扫描捕获 ESP_5V_EN 距 +5V_SYS 焊盘 0.119866 mm；回环移拐点 0.18 mm 后复验达 0.120563 mm。",
-      logs: [
-        ["cmd", "$ lceda-pro invoke --fn eda.pcb_Drc.check --args '[true,false,true]'"],
-        ["ok",  "✓ native DRC=0 · rats=0 · pin_diff=0/505 · mating=100/100"],
-        ["cmd", "$ python3 scripts/gerber_continuity_summary.py --audit cam_audit.json --min-gap 0.12"],
-        ["err", "✗ round-1 FAIL: GTL ESP_5V_EN ↔ +5V_SYS = 0.119866 mm (< 0.120) -> loop S5"],
-        ["ok",  "✓ round-2 PASS: GTL 0.120563 | G1 0.202361 | G2 0.124688 | GBL 0.125673 mm"]
-      ]
-    },
-    {
-      id: "S7",
-      phase: "Deliver",
-      name: "3D 装配与离线交付导出",
-      short: "3D 与导出",
-      x: 854, y: 120,
-      inputs: "通过实铜验证的 Gerber、BOM、STEP 模型",
-      outputs: "单板/整机 STEP、Gerber ZIP、PickAndPlace、对照图、离线 HTML",
-      tools: "STEP 布尔求交 · 插拔包络脚本 · HTML 总览生成器",
-      gates: ["跨组求交无新增干涉", "插拔包络无碰撞", "BOM 与贴片坐标同步本版", "同尺度改前/改后图齐备"],
-      fail: "发生新增机械干涉时回退 S4 调整布局。",
-      caseNote: "V4.3.9 完成 1,191 个 STEP 实体、15 组跨组求交与 43 项插拔包络核查，并导出 8.1 MB 离线 HTML 总览。",
-      logs: [
-        ["cmd", "$ pcb-copilot audit-assembly --step RP2350B_V4.3.9_Side_HOLD.step"],
-        ["ok",  "✓ 1,191 solids · 15 cross-group tests (only 3 expected mating pairs)"],
-        ["ok",  "✓ 43/43 insertion envelopes clear (Ø6.50 mm MCX model assumption)"],
-        ["ok",  "✓ exported Gerber_HOLD.zip, BOM, PickAndPlace, compare PNGs & HTML"]
-      ]
-    },
-    {
-      id: "S8",
-      phase: "Release",
-      name: "归档、关会话与 HOLD 评审",
-      short: "归档/HOLD",
-      x: 970, y: 120,
-      inputs: "全套交付物、验证 JSON、Git 工作区",
-      outputs: "SHA256SUMS、四分类评审报告、远端 Commit",
-      tools: "shasum -a 256 · session close --destroy · gh api",
-      gates: ["全部 CLI 会话销毁且 session list 为空", "SHA256SUMS 全量通过", "诚实标注已验证 / 估算 / 退步 / HOLD"],
-      fail: "任一核验未闭环均保持 HOLD 标识。",
-      caseNote: "Lab2350 V4.3.9 已推送 109/109 文件至 GitHub commit af73b4e，所有临时 EDA 会话清空，物理状态保持 HOLD。",
-      logs: [
-        ["cmd", "$ python3 scripts/lceda_session_guard.py close-cli-sessions"],
-        ["ok",  "✓ all CLI sessions destroyed · residual processes: 0"],
-        ["cmd", "$ shasum -a 256 -c SHA256SUMS"],
-        ["ok",  "✓ integrity verified · final state: HOLD_DIGITAL_VERIFIED_PENDING_PHYSICAL"]
-      ]
-    }
   ],
 
   versions: [
@@ -276,53 +22,12 @@ window.PCB_COPILOT_DATA = {
     { version: "V4.3.9", drc: 0, title: "外露灯位与丝印居中对齐", date: "2026-12-27", detail: "D6/D7/R55 下移 0.83 mm 并旋转 180°，1,191 STEP 实体 / 43 项包络无新增干涉，109 文件已推送 GitHub。" }
   ],
 
-  lengthSpread: [
-    { group: "ADC1 数据", v3: 26.622, v4: 17.192 },
-    { group: "ADC2 数据", v3: 40.894, v4: 43.880 },
-    { group: "ADC 双路时钟", v3: 63.212, v4: 63.486 },
-    { group: "DAC 含 CLK", v3: 45.593, v4: 43.242 },
-    { group: "LA 输入", v3: 67.471, v4: 30.743 },
-    { group: "LA 输出", v3: 34.585, v4: 28.713 }
-  ],
-
   layerGaps: [
     { layer: "GTL (L1 顶层)", gap: 0.120563 },
     { layer: "G1 (L15 地参考)", gap: 0.202361 },
     { layer: "G2 (L16 内信号)", gap: 0.124688 },
     { layer: "GBL (L2 底层)", gap: 0.125673 }
   ],
-
-  bomPlans: [
-    { name: "方案 A（瑞盟替代 + 淘宝 SW1）", cost: 207.50, note: "MS9280 / MS9708 降本" },
-    { name: "方案 B（瑞盟替代 + 立创直采）", cost: 232.71, note: "SW1 改为立创商城" },
-    { name: "方案 C（全原厂 ADI + 立创）", cost: 362.83, note: "AD9280 + AD9708 原厂" }
-  ],
-
-  matrix: {
-    passed: [
-      "三板 827 引脚 SCH↔PCB 逐脚零差异（保留空网）",
-      "板间 100/100 对插触点按镜像最近焊盘同网映射",
-      "底板原生 DRC 0、飞线 0（V4.3.9 重开回读）",
-      "底板 120 命名网络 Gerber 实铜开路/短路/漏焊盘为 0",
-      "18 个测试点实铜连通核验全部通过",
-      "正背面丝印压阻焊开窗及字线交叠面积均为 0",
-      "1,191 个 STEP 实体总装布尔检查无新增干涉",
-      "43 项接口插拔包络无碰撞（Ø6.50 mm 假设）"
-    ],
-    estimated: [
-      "四个 90° 侧插座采用简化 STEP 包络模型",
-      "ESP32-C5-Zero P4 位置按背面照片仿射拟合（残差约 0.075 mm）",
-      "BOM 成本按 5 套裸板均摊与公开参考价估算",
-      "RP USB 与接口壳体 Y 向投影余量仅 0.16 mm"
-    ],
-    hold: [
-      "MCX 实物插头与包胶（Ø7.50 / Ø8.00 mm）及线缆试插",
-      "板厂四层压合叠层、GTL 0.120563 mm 与丝印距孔边 0.00915 mm DFM",
-      "D6 / D7 旋转 180° 后的贴片料带极性人工首件复核",
-      "4.75 V 输入下 +5V_ESP 压降、限流、温升与防反灌实测",
-      "ESP32-C5 双频射频与 ADC / DAC / LA 高速时序实板波形"
-    ]
-  },
 
   experiences: [
     { cat: "EDA CLI", sev: "高危", title: "invoke 返回 ok:true ≠ 工程落盘", problem: "调用 API 返回 ok:true 或 save() 返回 true，但重开工程后修改可能未持久化。", fix: "强制四步：modify() → get() 逐字段回读 → rebuildAllCopperRegions()+save() → session close 后重开回读并导 Gerber。", code: "eda.pcb_PrimitiveComponent.modify(id, patch)\nconst check = await eda.pcb_PrimitiveComponent.get(id)" },
@@ -340,141 +45,29 @@ window.PCB_COPILOT_DATA = {
   ],
 
   skillFiles: [
-    {
-      path: "skills/pcb-copilot-lceda/SKILL.md",
-      content: `---
-name: pcb-copilot-lceda
-description: 基于嘉立创 EDA 专业版 CLI（lceda-pro）的 AI 全流程硬件设计与自动化验证技能。
----
-
-# PCB Copilot · 嘉立创 EDA 全流程硬件设计技能
-
-沉淀自 Lab2350（RP2350B-MINI-A 三板四层测量仪器）V3 → V4.3.9 共 11 轮实战。
-
-## 9 阶段闭环工作流
-S0 需求解析与边界锁定
-S1 基线盘点与 SHA-256 备份
-S2 约束与方案建模（冲突即停机）
-S3 原理图与库件同步（format validate）
-S4 布局与器件调整（modify + get 回读）
-S5 布线、圆弧与铺铜（防 L2↔L16 互换）
-S6 多维自动核验与修复回环（≤5 轮）
-S7 3D 装配与离线交付导出
-S8 归档、关会话与 HOLD 评审
-
-## 硬性红线
-- 绝不在原工程直接写入；改前必须校验 SHA-256 备份
-- 绝不把 invoke ok:true 当成落盘成功
-- 绝不删除规则或隐藏退步项凑零 DRC
-- 每次结束必须执行 session close --destroy`
-    },
-    {
-      path: "skills/pcb-copilot-lceda/workflows/pcb-wish-loop.workflow.json",
-      content: `{
-  "schema_version": "1.0",
-  "id": "pcb-wish-loop",
-  "eda_runtime": { "cli": "lceda-pro", "verified_version": "4.1.140.8cc86230" },
-  "stages": [
-    "S0 需求解析与边界锁定",
-    "S1 基线盘点与安全备份 -> fail: ABORT_NO_MUTATION",
-    "S2 约束与方案建模 -> fail: HOLD_CONFLICT_REPORT",
-    "S3 原理图与库件同步 (format validate)",
-    "S4 布局与器件调整 (modify + get 回读)",
-    "S5 布线、圆弧与铺铜 (rebuildAllCopperRegions)",
-    "S6 多维自动核验 (DRC / Gerber / 丝印) -> loop S4/S5",
-    "S7 3D 装配与离线交付导出 (STEP / 包络 / HTML)",
-    "S8 归档、关会话与 HOLD 评审"
-  ],
-  "exit_states": [
-    "ABORT_NO_MUTATION",
-    "HOLD_CONFLICT_REPORT",
-    "HOLD_DIGITAL_VERIFIED_PENDING_PHYSICAL"
-  ]
-}`
-    },
-    {
-      path: "skills/pcb-copilot-lceda/references/lceda-cli.md",
-      content: `# 嘉立创 EDA Pro CLI 实战要点
-
-1. modify() 后必须按 ID 重新 get() 校验坐标、层、角度和网络。
-2. ULTRA_FAST 自动布线曾出现 L2 ↔ L16 互换，必须逐网复核物理层。
-3. sch_PrimitiveText.create 缺 strikeout:false，写盘前跑 format validate。
-4. sys_Tool.netlistComparison 曾返回空 PCB 侧，须独立导双网表+焊盘比对。
-5. save() 返回 true 只代表调用无异常，必须重开工程并导出 Gerber 验证。
-6. 收尾执行 lceda-pro session close --session '<sid>' --destroy。`
-    },
-    {
-      path: "skills/pcb-copilot-lceda/references/arc-geometry.md",
-      content: `# 原生相切圆弧几何验收
-
-t = R * tan(θ / 2)   // 两侧切点退距
-s = R * θ            // 真实解析弧长
-ΔL = s - 2t          // 相比尖角缩短量
-
-核算基准例 (R=1 mm, 90°):
-- 退距 t = 1.0000 mm
-- 弧长 s = 1.5708 mm（若误按弦长 1.4142 会低估 0.1566 mm）
-- 双弯共享直段 1.5 mm 时需要 2.0 mm，不成立！
-
-临界铜间距扫描弓高：max_arc_sagitta_mm = 0.0001（每象限 80 段）。`
-    },
-    {
-      path: "skills/pcb-copilot-lceda/references/bom-cost-dfm.md",
-      content: `# BOM、丝印与实铜门禁
-
-Lab2350 Bottom_IO 四层 Gerber 实铜（V4.3.9）：
-- 命名网络 120 个：opens=0, shorts=0, missing_pads=0
-- 测试点 TP1–TP18 全部连通通过
-- GTL 0.120563 mm | G1 0.202361 mm | G2 0.124688 mm | GBL 0.125673 mm
-
-丝印检查（正背面）：
-- 压阻焊开窗面积 = 0 mm²
-- 字线交叠面积 = 0 mm²
-- 正面距过孔孔边约 0.00915 mm（待板厂 DFM 确认）
-
-BOM（58 行 / 166 件）：
-- 方案 A ¥207.50 | 方案 B ¥232.71 | 方案 C ¥362.83`
-    },
-    {
-      path: "scripts/lceda_session_guard.py",
-      content: `#!/usr/bin/env python3
-# 1) 创建带时间戳备份并生成 SHA256SUMS
-python3 scripts/lceda_session_guard.py backup --src projects --dst backups --tag v439
-
-# 2) 复核备份哈希清单
-python3 scripts/lceda_session_guard.py verify-manifest --manifest backups/.../SHA256SUMS
-
-# 3) 仅关闭 origin=="cli" 的会话，绝不误关用户 GUI 窗口
-python3 scripts/lceda_session_guard.py close-cli-sessions`
-    }
-  ],
-
-  submissionSections: [
-    {
-      title: "1. 场景与痛点",
-      body: `面向嵌入式硬件与多层/多板 PCB 迭代环节。从需求拆解、原理图同步、布局布线，到 DRC、Gerber 实铜核验、3D 装配检查及资料导出，链路长且高度依赖经验。高密度多板堆叠中，哪怕只把底板缩短 5 mm 或调整一个接口位置，都会引发器件干涉、丝印压窗、阻焊连窗与贴片极性风险；且大模型直接操作 EDA 易出现“返回 ok:true 但未落盘”“自动布线层互换”“删规则凑零 DRC”等事故。`
-    },
-    {
-      title: "2. 核心功能",
-      body: `交付一套零外部依赖、开箱可运行的通用 AI 硬件工作台（./start.sh）、Agent Skill（pcb-copilot-lceda）与 9 阶段闭环 Workflow：
-（1）通用工程扫描与多 AI API 接入：支持导入任意本地 .eprj3/Gerber/PDF/STEP 工程，可自由接入 OpenAI、DeepSeek、通义千问、智谱、Kimi、Claude、Gemini、Ollama 或自定义兼容端点（未配 Key 自动降级本地规则规划）；
-（2）实时交互与执行进度：提供 AI 对话许愿与 SSE 实时进度控制台，实际执行需求解析、SHA-256 备份、.esch2 格式校验、Gerber 实铜门禁、3D 场景刷新并持久化运行记录；
-（3）内置三大真实工程预览器：.esch2 源文件解析与 PDF 原理图预览、纯 Canvas RS-274X Gerber 2D 多层交互视图（图层开关/平移缩放/mm 坐标）、零依赖 Canvas 3D 堆叠旋转与分层爆炸视图；
-差异点：不是静态展示页，也不是只绑死单一工程的脚本，而是可面向任意硬件工程运行、且内建“备份 + 回读 + 防层互换 + 实铜复核 + 诚实 HOLD”安全门禁的工程级工作台。`
-    },
-    {
-      title: "3. EDA 接入方案",
-      body: `以嘉立创 EDA 专业版 CLI（lceda-pro V4.1.140）为执行底座，使用 Python 3 标准库实现 server/（REST + SSE + 安全文件路由）与真实解析器（JLCEDA || NDJSON 格式 .esch2/.epcb2 与 RS-274X Gerber）。支持 doctor/session list/format validate/close --destroy 与隔离副本备份，检出 TEXT.strikeout 缺失、防 L2↔L16 层互换；无 CLI 环境亦可优雅降级运行规划、静态检查、Gerber 与 2D/3D 预览。`
-    },
-    {
-      title: "4. 预期交付与验证",
-      body: `最终交付独立开源仓库 Yvonne-OH/pcb-copilot：① 一键可运行前后端工作台与内置通用示例工程 Demo_Sensor（含故意埋入的 .esch2 缺陷，启动即跑通检出）；② 可安装 pcb-copilot-lceda Skill 与 Workflow JSON；③ 备份守卫与 Gerber 门禁脚本；④ 与自主硬件全栈项目 Yvonne-OH/Lab2350（RP2350B + ESP32-C5 三板四层仪器）联动验证：
-- 827 引脚 SCH↔PCB 零差异，100/100 跨板触点同网；
-- 原生 DRC 65→0、飞线 0，ERC 710→6（V4 阶段）；
-- 底板 120 网 Gerber 实铜开/短/漏均 0（V4.3.4 三板共 207 网）；
-- 1,191 个 STEP 实体装配无新增干涉，43 项插拔包络无碰撞；
-- 正背面丝印压阻焊开窗为 0，BOM 三方案 ¥207.50–¥362.83（58 行/166 件）。
-后续维持 HOLD，拟通过实际打样、插头试插、板厂 DFM 与电源/射频/高速实测完成物理闭环。`
-    }
-  ]
+  {
+    "path": "skills/pcb-copilot-lceda/SKILL.md",
+    "content": "---\nname: pcb-copilot-lceda\ndescription: 基于嘉立创 EDA 专业版 CLI（lceda-pro）的 AI 全流程硬件设计与自动化验证技能。用于将自然语言硬件需求/改板指令转化为可备份、可回读、可验证、可回滚的 .eprj3 工程修改、高速/混合信号布局布线、圆弧走线验收、Gerber 实铜连通检查、多板 3D STEP 装配核验与离线交付报告。\n---\n\n# PCB Copilot · 嘉立创 EDA 全流程硬件设计技能\n\n本技能总结自 **Lab2350（RP2350B-MINI-A 三板四层混合信号测量仪器）** 从 V3 到 V4.3.9 共 11 轮真实 AI 辅助改板经验，面向 Codex、Claude Code、OpenCode、Antigravity 等支持 `SKILL.md` 的 AI 编程助手。\n\n> **核心原则**：AI 可以高速生成与执行改板指令，但**绝不能凭“零飞线”或 `ok: true` 宣布投产**。凡未经过实物试插、板厂 DFM 或上电实测的关键风险，必须标记 `HOLD` 并诚实区分「软件检查 / 几何计算 / 模型估算 / 实测验证」。\n\n## 开工前必读（按任务按需加载）\n\n- [嘉立创 EDA Pro CLI 操作与坑点](references/lceda-cli.md)：会话管理、原子写入、`doc api`、坐标/层映射与常见陷阱。\n- [高速与混合信号约束](references/high-speed-si.md)：驱动/负载/参考平面约束表、建立保持余量、去耦与回流。\n- [原生圆弧几何验收](references/arc-geometry.md)：相切圆弧退距公式、重算弧长、硬折筛查与离散弓高误差控制。\n- [多板堆叠与 3D 装配](references/multi-board-3d.md)：孔位共轴、板间触点映射、STEP 跨组求交与插拔包络分析。\n- [BOM、丝印与 Gerber 实铜核验](references/bom-cost-dfm.md)：实导铜层建图、最小异铜岛间距、丝印压开窗/钻孔与贴片极性防呆。\n- [Lab2350 实战基线](references/case-lab2350.md)：三板仪器真实指标、演进轨迹与待解决项。\n- [9 阶段闭环 Workflow JSON](workflows/pcb-wish-loop.workflow.json)：供编排器与展示前端消费的机器可读 DAG。\n\n## 9 阶段闭环工作流（Wish → Verify → HOLD）\n\n1. **S0 需求解析**：把自然语言“许愿”拆为可测量约束（固定孔位/边框、可移器件清单、目标间距、禁止变更项、明确是否含下单/发布）。只读评审严禁写工程。\n2. **S1 基线盘点与备份**：检查 `lceda-pro doctor` 与 `session list`，避免抢占用户窗口；对工程目录、规则、脚本与交付做**带时间戳备份 + SHA-256 清单**；所有修改先在副本上进行。\n3. **S2 约束与方案建模**：列出电气/机械/射频/DFM 硬约束（例如安装孔、天线净空窗、插头直径假设、板厂最小间距）。发现与固定边界冲突时立即停机并呈报，不得暗自突破约束。\n4. **S3 原理图与库件同步**：通过 `lceda-pro format validate` 校验 `.esch2`/`.epcb2` 必填字段（如 `TEXT.strikeout`），完成导入变更、属性/悬空脚核对与逐脚网表快照。\n5. **S4 布局与器件调整**：使用 `eda.pcb_PrimitiveComponent.modify()` 移件并**强制重新 `get()` 回读**校验坐标、层、角度、焊盘及网络；调整 LED/极性件角度时同步更新 `PickAndPlace.csv` 与贴片风险提示。\n6. **S5 布线、圆弧与铺铜**：优先短路径与连续参考层，使用原生 `PCB_PrimitiveArc` 做相切圆弧，**防自动布线层互换（如 L2↔L16）**；保存前执行 `rebuildAllCopperRegions()` 并确认落盘。\n7. **S6 多维自动核验（含修复回环）**：关闭并重新打开工程后执行：① 逐脚 SCH↔PCB 比对；② 原生 `PCB_Drc.check()` 与飞线；③ Gerber 实铜拓扑连通性（开路/短路/漏焊盘/测试点）与异铜岛最小间距；④ 正背面丝印压阻焊开窗与字线间距。任一硬门禁失败则携带精确坐标/网名回流 S4/S5 自动修复，**禁止删规则或忽略报错**。\n8. **S7 3D 装配与交付导出**：生成单板及整机 STEP，执行跨组布尔求交与接口插拔包络检查；导出 Gerber、钻孔、BOM、贴片坐标、PDF、同尺度改前/改后对比图与离线交互式 HTML 总览。\n9. **S8 版本归档与 HOLD 评审**：生成 `SHA256SUMS`，**关闭本次创建的全部 `lceda-pro` 会话并复查 `session list` 为空**；输出四分类验证报告（已数字验证 / 估算模型 / 退步项 / 实物 HOLD 项）。\n\n## 硬性红线（Non-Negotiable）\n\n- **绝不**在原始工作工程或用户未保存窗口上直接写入；改前必须有可验证的 SHA-256 备份。\n- **绝不**把 `invoke` 返回的 `ok: true` 当作业务成功；同时校验返回 `value`、重新回读对象、重开工程与实导 Gerber。\n- **绝不**通过删除规则、扩大吸附容差或把器件碰撞警报笼统称为“丝印误报”来凑零 DRC。\n- **绝不**隐瞒退步项（如长度极差变大、最小间距贴近 0.120 mm 边界），必须与改进项同表列出。\n- **绝不**在未经授权情况下自动下单、发布或改动远端生产工程。\n- 每次会话结束（含异常退出）必须执行 `lceda-pro session close --session '<sid>' --destroy`。\n\n## 输出汇报格式\n\n每次交付至少包含：\n1. **状态头**：明确标注 `HOLD（仅数字复核）` 或具体放行范围。\n2. **变更表**：涉及板卡、器件位号、旧/新坐标与角度、设计原因及未改动边界。\n3. **验证矩阵**：原理图/PCB 脚差异、原生 DRC、飞线、Gerber 命名网络与开短漏、四层最小间距、丝印净空、3D 实体干涉与插拔余量。\n4. **对比图与产物路径**：同尺度改前/改后对照图、局部放大图、总装图及 `SHA256SUMS`。\n5. **诚实的风险清单**：简化模型假设、贴片极性变化、板厂 DFM 确认项、待实板量测项。\n"
+  },
+  {
+    "path": "skills/pcb-copilot-lceda/workflows/pcb-wish-loop.workflow.json",
+    "content": "{\n  \"schema_version\": \"1.0\",\n  \"id\": \"pcb-wish-loop\",\n  \"name\": \"PCB Copilot · 9-Stage Closed-Loop Hardware Workflow\",\n  \"description\": \"面向嘉立创 EDA Pro CLI（lceda-pro）的 AI 全流程硬件设计与自动化验证工作流，覆盖自然语言需求解析、备份、约束建模、原理图同步、布局、圆弧布线、DRC/Gerber/丝印多维核验、3D 装配与 HOLD 评审交付。\",\n  \"eda_runtime\": {\n    \"cli\": \"lceda-pro\",\n    \"verified_version\": \"4.1.140.8cc86230\",\n    \"project_format\": \".eprj3\"\n  },\n  \"stages\": [\n    {\n      \"id\": \"S0\",\n      \"name\": \"需求解析与边界锁定\",\n      \"phase\": \"Plan\",\n      \"inputs\": [\"natural_language_wish\", \"handoff_md\", \"current_version\"],\n      \"outputs\": [\"change_spec\", \"frozen_constraints\", \"readonly_or_write_flag\"],\n      \"gates\": [\"明确允许移动器件清单\", \"明确禁止修改边界\", \"明确不含未授权下单/发布\"],\n      \"next\": [\"S1\"]\n    },\n    {\n      \"id\": \"S1\",\n      \"name\": \"基线盘点与安全备份\",\n      \"phase\": \"Guard\",\n      \"tools\": [\"lceda-pro doctor\", \"lceda-pro session list\", \"lceda_session_guard.py\"],\n      \"inputs\": [\"project_dir\", \"change_spec\"],\n      \"outputs\": [\"timestamped_backup\", \"sha256_manifest\", \"baseline_snapshot\"],\n      \"gates\": [\"不抢占用户窗口\", \"备份文件数与 SHA-256 校验通过\", \"在隔离副本上打开\"],\n      \"next\": [\"S2\"],\n      \"on_fail\": [\"ABORT_NO_MUTATION\"]\n    },\n    {\n      \"id\": \"S2\",\n      \"name\": \"约束与方案建模\",\n      \"phase\": \"Plan\",\n      \"inputs\": [\"baseline_snapshot\", \"datasheets\", \"mechanical_envelope\"],\n      \"outputs\": [\"si_constraint_table\", \"placement_plan\", \"clearance_budget\"],\n      \"gates\": [\"孔位/板框/天线窗无硬冲突\", \"器件与插头包络余量有明确假设口径\"],\n      \"next\": [\"S3\"],\n      \"on_fail\": [\"HOLD_CONFLICT_REPORT\"]\n    },\n    {\n      \"id\": \"S3\",\n      \"name\": \"原理图与库件同步\",\n      \"phase\": \"Build\",\n      \"tools\": [\"lceda-pro format validate\", \"sch_Document.waitForAllDocsConsistent\"],\n      \"inputs\": [\"placement_plan\", \"esch2_sources\"],\n      \"outputs\": [\"validated_sch\", \"pin_net_baseline\"],\n      \"gates\": [\"format validate 无错误/警告\", \"TEXT 等必填字段完整\", \"逐脚网表已快照\"],\n      \"next\": [\"S4\"],\n      \"on_fail\": [\"S3\"]\n    },\n    {\n      \"id\": \"S4\",\n      \"name\": \"布局与器件调整\",\n      \"phase\": \"Build\",\n      \"tools\": [\"pcb_PrimitiveComponent.modify\", \"pcb_PrimitiveComponent.get\"],\n      \"inputs\": [\"validated_sch\", \"placement_plan\"],\n      \"outputs\": [\"updated_placement\", \"rotation_diff_log\"],\n      \"gates\": [\"每次 modify 后重新 get() 回读校验\", \"极性件旋转同步标记 PickAndPlace 复核\"],\n      \"next\": [\"S5\"],\n      \"on_fail\": [\"S2\"]\n    },\n    {\n      \"id\": \"S5\",\n      \"name\": \"布线、圆弧与铺铜\",\n      \"phase\": \"Build\",\n      \"tools\": [\"PCB_PrimitiveArc.create\", \"pcb_PrimitivePour.rebuildAllCopperRegions\", \"pcb_Document.save\"],\n      \"inputs\": [\"updated_placement\", \"si_constraint_table\"],\n      \"outputs\": [\"routed_pcb\", \"saved_epcb2\"],\n      \"gates\": [\"逐网核验 L1/L15/L16/L2 防层互换\", \"圆弧满足 t=R*tan(theta/2) 退距约束\", \"保存前完成全板重铺铜并核对磁盘哈希\"],\n      \"next\": [\"S6\"],\n      \"on_fail\": [\"S4\"]\n    },\n    {\n      \"id\": \"S6\",\n      \"name\": \"多维自动核验与修复回环\",\n      \"phase\": \"Verify\",\n      \"tools\": [\"PCB_Drc.check\", \"gerber_continuity_summary.py\", \"arc_audit\", \"silk_clearance_audit\"],\n      \"inputs\": [\"saved_epcb2\", \"reopened_session\", \"exported_gerber\"],\n      \"outputs\": [\"drc_report\", \"cam_audit_json\", \"silk_clearance_json\", \"length_diff_csv\"],\n      \"gates\": [\"SCH↔PCB 逐脚差异 = 0\", \"跨板触点映射 100% 同网\", \"原生 DRC = 0 且飞线 = 0\", \"Gerber 实铜开/短/漏 = 0\", \"丝印压阻焊开窗 = 0\"],\n      \"next\": [\"S7\"],\n      \"on_fail\": [\"S4\", \"S5\"],\n      \"max_repair_iterations\": 5\n    },\n    {\n      \"id\": \"S7\",\n      \"name\": \"3D 装配与离线交付导出\",\n      \"phase\": \"Deliver\",\n      \"tools\": [\"step_export\", \"assembly_collision\", \"interface_tool_space\", \"html_overview_builder\"],\n      \"inputs\": [\"verified_gerber\", \"bom_csv\", \"step_models\"],\n      \"outputs\": [\"single_and_assembly_step\", \"gerber_zip\", \"pick_and_place_csv\", \"compare_images\", \"offline_html\"],\n      \"gates\": [\"跨组布尔求交无新增干涉\", \"插拔包络检查通过\", \"BOM 与贴片坐标同步本版\", \"同尺度改前/改后对比图齐备\"],\n      \"next\": [\"S8\"],\n      \"on_fail\": [\"S4\"]\n    },\n    {\n      \"id\": \"S8\",\n      \"name\": \"归档、关会话与 HOLD 评审\",\n      \"phase\": \"Release\",\n      \"tools\": [\"shasum -a 256\", \"lceda-pro session close --destroy\", \"lceda-pro session list\"],\n      \"inputs\": [\"offline_html\", \"cam_audit_json\", \"assembly_collision_json\"],\n      \"outputs\": [\"SHA256SUMS\", \"hold_review_report\", \"git_commit\"],\n      \"gates\": [\"全部本次创建的 EDA 会话已销毁且列表清空\", \"SHA256SUMS 全量复核通过\", \"报告明确区分已验证/估算/退步/HOLD 项\"],\n      \"next\": []\n    }\n  ],\n  \"exit_states\": [\n    \"ABORT_NO_MUTATION\",\n    \"HOLD_CONFLICT_REPORT\",\n    \"HOLD_DIGITAL_VERIFIED_PENDING_PHYSICAL\"\n  ]\n}\n"
+  },
+  {
+    "path": "skills/pcb-copilot-lceda/references/lceda-cli.md",
+    "content": "# 嘉立创 EDA Pro CLI 操作与实战坑点\n\n实测基线：`JLCEDA Pro 4.1.140.8cc86230`。每次换版先运行本地帮助，不凭记忆猜 API 参数。\n\n## 标准探测命令\n\n```sh\ncommand -v lceda-pro\nlceda-pro --help\nlceda-pro doctor\nlceda-pro session list\nlceda-pro doc api --class-name 'PCB_PrimitiveComponent' --method-name 'modify'\nlceda-pro doc api --class-name 'PCB_PrimitiveArc' --method-name 'create'\nlceda-pro doc api --class-name 'PCB_Drc' --method-name 'check'\nlceda-pro format validate --file '<path/to/P1.esch2>'\n```\n\n## 实战验证过的 7 个关键坑点\n\n1. **移件必须回读验证**\n   - 直接写坐标或未回读可能导致画布与持久化不一致。\n   - 必须调用 `eda.pcb_PrimitiveComponent.modify(id, ...)`，再按 `id` 执行 `get()` 核对坐标、层、旋转角、焊盘坐标和网络。\n   - 若涉及 LED/二极管旋转（如 V4.3.9 中 D6/D7 `0° → 180°`），必须同步刷新 `PickAndPlace.csv` 并标注料带极性复核。\n\n2. **自动布线会互换 L2 ↔ L16 层号**\n   - 在本机 `ULTRA_FAST` 自动布线模式下曾出现 L2（GBL）与 L16（G2）走线层互换。\n   - **禁止全局盲换层号**：须按物理叠层（L1/GTL、L15/G1、L16/G2、L2/GBL）逐网分层和过孔起止层回读复核。\n   - 复杂板（如 `Bottom_IO`）自动布线易提前终止，需注入 `softLimitSeconds` 钩子控制预算并在后处理逐网检查。\n\n3. **直接生成 `.esch2` 的必填字段缺失**\n   - `sch_PrimitiveText.create` 生成的 `TEXT` 记录可能缺少 `strikeout: false`，导致 `format validate` 报错。\n   - 任何程序生成的 `.esch2` / `.epcb2` 在打开保存前必须跑 `lceda-pro format validate --file '<file>'`。\n\n4. **`sys_Tool.netlistComparison` 不可单独依赖**\n   - 传文档 ID 时曾返回空 PCB 侧，传文件参数曾调用失败。\n   - 可靠做法：分别导出原理图网表、PCB 网表与独立焊盘回读数据，先按 `位号 + 脚号` 核对，统一 Unique ID 后再按 `UID + 位号 + 脚号` 复核（保留空网）。\n\n5. **保存与重开的“假成功”陷阱**\n   - `invoke` 返回 `ok: true` 仅说明脚本执行未抛异常；`pcb_Document.save()` 返回 `true` 也只代表接口未报错。\n   - 正确验收链路：`rebuildAllCopperRegions()` → `save()` → 检查磁盘文件哈希/时间戳 → `session close --destroy` → 重新 `open` → 回读网表/DRC/Gerber。\n\n6. **原生 DRC 检查与分组树**\n   - `PCB_Drc.check(true, false, false)` 返回布尔汇总；第三参传 `true` 可获取分组详情树。\n   - 逐叶展开并记录类别、对象对、层和坐标；**不要把 `Device/Device` 警报统一当作丝印误报**。\n\n7. **会话泄漏与并发写冲突**\n   - 源工程和同 ID 副本禁止同时在两个窗口编辑；不要抢占用户打开的 GUI 窗口（查看 `session list` 的 `origin` 字段）。\n   - 每次任务收尾或异常退出时必须执行：\n     ```sh\n     lceda-pro session close --session '<sid>' --destroy\n     lceda-pro session list\n     ```\n"
+  },
+  {
+    "path": "skills/pcb-copilot-lceda/references/arc-geometry.md",
+    "content": "# 原生相切圆弧几何、计长与碰撞验收\n\n## 退距与弧长公式\n\n对于方向改变角 $\\theta \\in (0, \\pi)$（弧度）与中心线半径 $R$：\n\n- 两侧切点退距：$t = R \\tan(\\theta / 2)$\n- 圆弧长度：$s = R\\theta$\n- 相比尖角缩短量：$\\Delta L = s - 2t$\n- 内缘半径校验：$R_{\\text{inner}} = R - W/2 > 0$\n- 相邻双弯共享直段条件：$t_1 + t_2 \\le L_{\\text{seg}} - \\epsilon_{\\text{quant}}$\n\n### 核算基准例（用于自检算法）\n\n- $R = 1\\text{ mm}$ 的 $90^\\circ$ 转弯：$t = 1\\text{ mm}$，$s \\approx 1.5708\\text{ mm}$，缩短约 $0.4292\\text{ mm}$。\n- 若误按弦长 $1.4142\\text{ mm}$ 计长，会低估 $0.1566\\text{ mm}$。\n- 两相邻 $R=1\\text{ mm}$ 的 $90^\\circ$ 弯共用 $1.5\\text{ mm}$ 直段时需 $2.0\\text{ mm}$，**不成立**，必须缩半径或重布。\n\n## 重开图元复核清单\n\n- 合并读取 `LINE` 与 `ARC`，按网络、层和真实电接触建图；支路落在边中间须拆分。\n- T 接分叉、焊盘、过孔、串联器件端点不做普通倒圆，单独统计例外。\n- 离散分析时，分段角 $\\delta$ 的最大弓高 $e = R(1 - \\cos(\\delta/2))$。两段曲线误差上限相加再加量化误差；临界间距（如 0.120 mm 附近）必须提高精度复算（Lab2350 V4.3.9 采用 `0.0001 mm` 最大弓高、每象限 80 段）。\n- **不要**用 Gerber `G02/G03` 指令数替代 EDA 原生弧数，导出器可能按折线近似输出。\n"
+  },
+  {
+    "path": "skills/pcb-copilot-lceda/references/bom-cost-dfm.md",
+    "content": "# BOM 成本、丝印净空与 Gerber 实铜核验\n\n## 四层 Gerber 实铜连通与间距审计\n\n仅靠 EDA 内部 DRC 无法完全保证导出后的生产铜箔可靠。推荐从 `Gerber_HOLD.zip` 展开文件重建实铜导通图：\n\n1. 读取 `GTL / G1 / G2 / GBL` 铜图元与 PTH 钻孔，合并连通体。\n2. 按预期焊盘网络验证：\n   - **开路（Opens）= 0**\n   - **短路（Shorts）= 0**\n   - **漏焊盘（Missing Pads）= 0**\n   - **测试点（TP1–TP18）全部同网通过**\n3. 计算同层不同连通体（含未命名孤铜）的最小边缘间距：\n   - Lab2350 V4.3.9 `Bottom_IO` 初版 `ESP_5V_EN` 斜线距 `+5V_SYS` 焊盘仅 `0.119866 mm`；拐点左移 `0.18 mm` 并重铺重导后提升至 `0.120563 mm`（G1: `0.202361 mm`，G2: `0.124688 mm`，GBL: `0.125673 mm`）。\n   - 余量紧贴 `0.120 mm` 时，必须标注“**待板厂 DFM 复核**”。\n\n## 丝印与阻焊开窗核验\n\n- 统计正面、背面丝印压阻焊开窗面积（必须为 `0`）、字线交叠面积（必须为 `0`）与丝印越过板边面积（必须为 `0`）。\n- 检查丝印距裸露钻孔/过孔边净距（V4.3.9 正面存在一处距过孔孔边约 `0.00915 mm`），须由板厂确认盖油削墨规则。\n\n## BOM 三方案对比与贴片防呆\n\n- Lab2350 含 `58` 行、`166` 件（含裸板 5 套均摊、屏与紧固件）：\n  - 方案 A（瑞盟 MS9280/MS9708 + 淘宝 SW1）：**¥207.50**\n  - 方案 B（瑞盟 + 立创 SW1）：**¥232.71**\n  - 方案 C（全原厂 ADI + 立创）：**¥362.83**\n- 凡调整有极性元件（LED、二极管、IC、排母）旋转角度，交付说明头必须醒目标注“**使用本版 PickAndPlace.csv 并复核料带 1 脚方向**”。\n"
+  },
+  {
+    "path": "scripts/lceda_session_guard.py",
+    "content": "#!/usr/bin/env python3\n\"\"\"Reusable lceda-pro backup, SHA-256 manifest, and safe session guard.\n\nUsage:\n  python3 lceda_session_guard.py backup --src /path/to/projects --dst /path/to/backups --tag v439\n  python3 lceda_session_guard.py verify-manifest --manifest /path/to/backups/v439_.../SHA256SUMS\n  python3 lceda_session_guard.py close-all --dry-run\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport datetime as dt\nimport hashlib\nimport json\nimport pathlib\nimport shutil\nimport subprocess\nimport sys\n\n\ndef sha256_file(path: pathlib.Path) -> str:\n    h = hashlib.sha256()\n    with path.open(\"rb\") as f:\n        for chunk in iter(lambda: f.read(1024 * 1024), b\"\"):\n            h.update(chunk)\n    return h.hexdigest()\n\n\ndef cmd_backup(args: argparse.Namespace) -> int:\n    src = pathlib.Path(args.src).expanduser().resolve()\n    dst_root = pathlib.Path(args.dst).expanduser().resolve()\n    if dst_root.is_relative_to(src) or pathlib.Path(args.tag).name!=args.tag or not src.is_dir():\n        return 2\n    if not src.exists():\n        print(f\"ERROR: source not found: {src}\", file=sys.stderr)\n        return 2\n    ts = dt.datetime.now().strftime(\"%Y%m%d_%H%M%S\")\n    tag = f\"{args.tag}_{ts}\" if args.tag else f\"backup_{ts}\"\n    target = dst_root / tag\n    if target.exists():\n        print(f\"ERROR: backup destination already exists: {target}\", file=sys.stderr)\n        return 2\n    ignore = shutil.ignore_patterns(\"backups\", \"__pycache__\", \".git\", \"*.pyc\", \".DS_Store\")\n    def exclude(folder,names):\n        return ignore(folder,names) | {n for n in names if n.startswith(\".\") or (pathlib.Path(folder)/n).is_symlink()}\n    shutil.copytree(src, target / src.name, ignore=exclude)\n\n    lines: list[str] = []\n    for p in sorted((target / src.name).rglob(\"*\")):\n        if p.is_file():\n            rel = p.relative_to(target)\n            digest=sha256_file(p)\n            if digest!=sha256_file(src/p.relative_to(target/src.name)):\n                raise RuntimeError(\"Source changed during backup\")\n            lines.append(f\"{digest}  {rel.as_posix()}\")\n\n    manifest = target / \"SHA256SUMS\"\n    manifest.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    print(json.dumps({\"ok\": True, \"backup_dir\": str(target), \"files\": len(lines), \"manifest\": str(manifest)}, ensure_ascii=False))\n    return 0\n\n\ndef cmd_verify(args: argparse.Namespace) -> int:\n    manifest = pathlib.Path(args.manifest).expanduser().resolve()\n    base = manifest.parent\n    checked = 0\n    mismatched: list[str] = []\n    missing: list[str] = []\n    for raw in manifest.read_text(encoding=\"utf-8\").splitlines():\n        line = raw.strip()\n        if not line:\n            continue\n        expected, rel = line.split(\"  \", 1)\n        fp = base / rel\n        if not fp.resolve().is_relative_to(base) or not fp.is_file():\n            missing.append(rel)\n            continue\n        checked += 1\n        if sha256_file(fp) != expected:\n            mismatched.append(rel)\n    ok = checked > 0 and not missing and not mismatched\n    print(json.dumps({\"ok\": ok, \"checked\": checked, \"missing\": missing, \"mismatched\": mismatched}, ensure_ascii=False))\n    return 0 if ok else 1\n\n\ndef _run_lceda(*cmd: str) -> dict:\n    proc = subprocess.run([\"lceda-pro\", *cmd], capture_output=True, text=True)\n    if proc.returncode != 0:\n        raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or f\"exit {proc.returncode}\")\n    return json.loads(proc.stdout)\n\n\ndef cmd_close_cli_sessions(args: argparse.Namespace) -> int:\n    data = _run_lceda(\"session\", \"list\")\n    sessions = data.get(\"sessions\") or data.get(\"value\") or []\n    cli_sessions = [s for s in sessions if s.get(\"origin\") == \"cli\"]\n    actions = []\n    for s in cli_sessions:\n        sid = s.get(\"sessionId\") or s.get(\"id\")\n        if not sid or (not args.dry_run and args.session != sid):\n            continue\n        if args.dry_run:\n            actions.append({\"session\": sid, \"action\": \"would_close\"})\n        else:\n            _run_lceda(\"session\", \"close\", \"--session\", str(sid), \"--destroy\")\n            actions.append({\"session\": sid, \"action\": \"closed\"})\n    print(json.dumps({\"ok\": True, \"cli_sessions_found\": len(cli_sessions), \"actions\": actions}, ensure_ascii=False))\n    return 0\n\n\ndef main() -> int:\n    parser = argparse.ArgumentParser(description=\"lceda-pro backup and session safety helper\")\n    sub = parser.add_subparsers(dest=\"cmd\", required=True)\n\n    p_bk = sub.add_parser(\"backup\", help=\"Create timestamped backup with SHA256SUMS\")\n    p_bk.add_argument(\"--src\", required=True)\n    p_bk.add_argument(\"--dst\", required=True)\n    p_bk.add_argument(\"--tag\", default=\"snapshot\")\n    p_bk.set_defaults(func=cmd_backup)\n\n    p_vf = sub.add_parser(\"verify-manifest\", help=\"Verify SHA256SUMS file\")\n    p_vf.add_argument(\"--manifest\", required=True)\n    p_vf.set_defaults(func=cmd_verify)\n\n    p_cl = sub.add_parser(\"close-cli-sessions\", help=\"Close only CLI-opened lceda-pro sessions\")\n    p_cl.add_argument(\"--session\",help=\"Exact CLI session ID, required unless dry run\")\n    p_cl.add_argument(\"--dry-run\", action=\"store_true\")\n    p_cl.set_defaults(func=cmd_close_cli_sessions)\n\n    args = parser.parse_args()\n    if args.cmd==\"close-cli-sessions\" and not (args.dry_run or args.session):\n        parser.error(\"supply --session or --dry-run\")\n    return args.func(args)\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+  }
+]
 };

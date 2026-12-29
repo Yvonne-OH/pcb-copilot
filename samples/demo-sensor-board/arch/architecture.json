@@ -1,0 +1,226 @@
+{
+  "board": {
+    "name": "Demo_Sensor",
+    "length_mm": 100.0,
+    "width_mm": 90.0,
+    "layers": 2,
+    "thickness_mm": 1.6,
+    "mounting_holes": true
+  },
+  "blocks": [
+    {
+      "id": "power",
+      "name": "电源树",
+      "color": "#e0a458",
+      "parts": [
+        "J1",
+        "R1",
+        "R2",
+        "F1",
+        "D1",
+        "U1",
+        "C1",
+        "C2",
+        "FB1",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10",
+        "C11",
+        "C12",
+        "C13",
+        "C14",
+        "C15",
+        "C16",
+        "C17",
+        "C18",
+        "C19",
+        "C20",
+        "C21",
+        "C22",
+        "C23",
+        "C24",
+        "C25"
+      ]
+    },
+    {
+      "id": "core",
+      "name": "主控核心",
+      "color": "#4c956c",
+      "parts": [
+        "U2",
+        "L1",
+        "R3",
+        "Y1",
+        "R4",
+        "R5",
+        "R6",
+        "U6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "R11"
+      ]
+    },
+    {
+      "id": "sense",
+      "name": "传感前端",
+      "color": "#5b8db8",
+      "parts": [
+        "U3"
+      ]
+    },
+    {
+      "id": "analog",
+      "name": "模拟调理",
+      "color": "#8a6fb5",
+      "parts": [
+        "U4"
+      ]
+    },
+    {
+      "id": "io",
+      "name": "对外接口",
+      "color": "#c06c5b",
+      "parts": [
+        "J2",
+        "J3",
+        "U5",
+        "J4",
+        "J5",
+        "J6"
+      ]
+    }
+  ],
+  "cross_block_nets": {
+    "3V3": [
+      "analog",
+      "core",
+      "io",
+      "power",
+      "sense"
+    ],
+    "3V3_A": [
+      "core",
+      "power"
+    ],
+    "AIN0": [
+      "analog",
+      "io"
+    ],
+    "AIN1": [
+      "analog",
+      "io"
+    ],
+    "BOOT": [
+      "core",
+      "io"
+    ],
+    "CORE_1V1": [
+      "core",
+      "power"
+    ],
+    "DM": [
+      "core",
+      "io",
+      "power"
+    ],
+    "DP": [
+      "core",
+      "io",
+      "power"
+    ],
+    "GND": [
+      "analog",
+      "core",
+      "io",
+      "power",
+      "sense"
+    ],
+    "I2C_SCL": [
+      "analog",
+      "core",
+      "sense"
+    ],
+    "I2C_SDA": [
+      "analog",
+      "core",
+      "sense"
+    ],
+    "RUN": [
+      "core",
+      "io"
+    ],
+    "SWD_CLK": [
+      "core",
+      "io"
+    ],
+    "SWD_IO": [
+      "core",
+      "io"
+    ],
+    "UART_RX": [
+      "core",
+      "io"
+    ],
+    "UART_TX": [
+      "core",
+      "io"
+    ],
+    "VIN": [
+      "io",
+      "power"
+    ],
+    "VREG_AVDD": [
+      "core",
+      "power"
+    ],
+    "XTAL_IN": [
+      "core",
+      "power"
+    ],
+    "XTAL_OUT": [
+      "core",
+      "power"
+    ]
+  },
+  "rules": {
+    "min_trace_width_mm": 0.15,
+    "power_trace_width_mm": 0.5,
+    "min_clearance_mm": 0.15,
+    "min_via_diameter_mm": 0.45,
+    "min_via_drill_mm": 0.25,
+    "edge_clearance_mm": 0.5,
+    "hole_to_copper_mm": 0.25,
+    "copper_weight_oz": 1,
+    "stackup": [
+      {
+        "layer": "L1",
+        "role": "Top 信号/功率",
+        "cu_oz": 1
+      },
+      {
+        "layer": "L2",
+        "role": "Bottom 地平面",
+        "cu_oz": 1
+      }
+    ],
+    "impedance": {
+      "required": false,
+      "diff_ohm": 90,
+      "single_ohm": 50,
+      "note": "差分 90Ω（USB/以太网）按 4 层叠层 JLC 7628 半固化片推算线宽/线距"
+    },
+    "thermal": {
+      "max_current_a": 1.0,
+      "estimated_temp_rise_c": 14.5,
+      "rule": "≥0.5 mm 功率走线 + 过孔阵列（每 1A 至少 2 个 0.3mm 孔）"
+    },
+    "min_gap_gate_mm": 0.12
+  }
+}

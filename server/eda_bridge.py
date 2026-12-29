@@ -8,10 +8,10 @@ import shutil
 import subprocess
 from typing import Any
 
-from .parsers import parse_esch2_summary
+from .parsers import parse_esch2_summary, parse_epcb2_summary
 
 
-def _run(args: list[str], timeout: int = 20) -> dict[str, Any]:
+def _run(args: list[str], timeout: int = 45) -> dict[str, Any]:
     cli = shutil.which("lceda-pro")
     if not cli:
         return {"ok": False, "available": False, "error": "lceda-pro CLI 未在 PATH 中找到"}
@@ -23,14 +23,14 @@ def _run(args: list[str], timeout: int = 20) -> dict[str, Any]:
         except Exception:
             parsed = {"raw": out[:1200]}
         return {
-            "ok": proc.returncode == 0 and (parsed.get("ok", True) if isinstance(parsed, dict) else True),
+            "ok": proc.returncode == 0 and (args[0]!="format" or (parsed.get("value") or {}).get("ok") is True) and (parsed.get("ok", True) if isinstance(parsed, dict) else True),
             "available": True,
             "returncode": proc.returncode,
             "data": parsed,
             "stderr": proc.stderr.strip()[:500],
         }
     except subprocess.TimeoutExpired:
-        return {"ok": False, "available": True, "error": f"命令超时（{timeout}s）: {' '.join(args)}"}
+        return {"ok": False, "available": True, "error": f"命令超时（{timeout}s）"}
     except Exception as exc:
         return {"ok": False, "available": True, "error": str(exc)}
 
@@ -57,17 +57,18 @@ def doctor() -> dict[str, Any]:
         "endpoint": (val or {}).get("endpoint"),
         "bridgeVersion": (val or {}).get("bridgeVersion"),
         "sessions": ses_val if isinstance(ses_val, list) else [],
-        "raw_doctor": doc.get("data"),
+
     }
 
 
 def validate_esch2(path: pathlib.Path) -> dict[str, Any]:
     """Validate `.esch2`/`.epcb2` via lceda-pro if present, plus static schema inspection."""
-    static = parse_esch2_summary(path)
+    static = parse_epcb2_summary(path) if path.suffix==".epcb2" else parse_esch2_summary(path)
+    static.setdefault("schema_ok",bool(static["meta"]) and not static["invalid_lines"])
     cli = shutil.which("lceda-pro")
     cli_result = None
     if cli:
-        cli_result = _run(["format", "validate", "--file", str(path)], timeout=20)
+        cli_result = _run(["format", "validate", "--file", str(path)], timeout=45)
     return {
         "file": str(path),
         "name": path.name,
@@ -76,18 +77,3 @@ def validate_esch2(path: pathlib.Path) -> dict[str, Any]:
         "cli_result": cli_result,
         "passed": static["schema_ok"] and (cli_result["ok"] if cli_result else True),
     }
-
-
-def close_cli_sessions() -> dict[str, Any]:
-    ses = _run(["session", "list"], timeout=10)
-    if not ses.get("available"):
-        return {"ok": True, "available": False, "closed": []}
-    sessions = (ses.get("data") or {}).get("value") or []
-    closed = []
-    for s in sessions:
-        if isinstance(s, dict) and s.get("origin") == "cli":
-            sid = s.get("sessionId") or s.get("id")
-            if sid:
-                _run(["session", "close", "--session", str(sid), "--destroy"], timeout=15)
-                closed.append(sid)
-    return {"ok": True, "available": True, "closed": closed}

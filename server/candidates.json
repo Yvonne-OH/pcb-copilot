@@ -1,0 +1,569 @@
+{
+  "MCU_RP2350B": {
+    "lcsc": "C42415655",
+    "maker": "Raspberry Pi(树莓派)",
+    "mpn": "RP2350B",
+    "footprint": "QFN-80-EP 10x10",
+    "supplier_footprint": "QFN-80-EP(10x10)",
+    "part_class": "Extended Part"
+  },
+  "MCU_RP2350A": {
+    "lcsc": "C42411118",
+    "maker": "Raspberry Pi(树莓派)",
+    "mpn": "RP2350A",
+    "footprint": "QFN-60-EP 7x7",
+    "supplier_footprint": "QFN-60-EP(7x7)",
+    "part_class": "Extended Part"
+  },
+  "MCU_RP2040": {
+    "lcsc": "C2040",
+    "maker": "Raspberry Pi(树莓派)",
+    "mpn": "RP2040",
+    "footprint": "LQFN-56-EP 7x7",
+    "supplier_footprint": "LQFN-56(7x7)",
+    "part_class": "Extended Part"
+  },
+  "MCU_STM32G0": {
+    "lcsc": "C5270267",
+    "maker": "ST(意法半导体)",
+    "mpn": "STM32G0B1CET6",
+    "footprint": "LQFP-48",
+    "supplier_footprint": "LQFP-48(7x7)",
+    "part_class": "Extended Part"
+  },
+  "MCU_CH32V303": {
+    "lcsc": "C5357073",
+    "maker": "WCH(沁恒)",
+    "mpn": "CH32V303VCT6",
+    "footprint": "LQFP-100",
+    "supplier_footprint": "LQFP-100(14x14)",
+    "part_class": "Extended Part"
+  },
+  "MCU_STM32F407": {
+    "lcsc": "C12345",
+    "maker": "ST(意法半导体)",
+    "mpn": "STM32F407VGT6",
+    "footprint": "LQFP-100",
+    "supplier_footprint": "LQFP-100(14x14)",
+    "part_class": "Extended Part"
+  },
+  "MCU_STM32F103": {
+    "lcsc": "C8734",
+    "maker": "ST(意法半导体)",
+    "mpn": "STM32F103C8T6",
+    "footprint": "LQFP-48",
+    "supplier_footprint": "LQFP-48(7x7)",
+    "part_class": "Extended Part"
+  },
+  "MCU_CH32V203": {
+    "lcsc": "C3001172",
+    "maker": "WCH(沁恒)",
+    "mpn": "CH32V203C8T6",
+    "footprint": "LQFP-48",
+    "supplier_footprint": "LQFP-48(7x7)",
+    "part_class": "Extended Part"
+  },
+  "MCU_GD32F303": {
+    "lcsc": "C116151",
+    "maker": "GigaDevice(兆易创新)",
+    "mpn": "GD32F303CCT6",
+    "footprint": "LQFP-48",
+    "supplier_footprint": "LQFP-48(7x7)",
+    "part_class": "Extended Part"
+  },
+  "MCU_W801": {
+    "lcsc": "C2929888",
+    "maker": "WinnerMicro(联盛德)",
+    "mpn": "W801",
+    "footprint": "QFN-56",
+    "supplier_footprint": "QFN-56(6x6)",
+    "part_class": "Extended Part"
+  },
+  "MCU_ESP32S3": {
+    "lcsc": "C2913198",
+    "maker": "ESPRESSIF(乐鑫)",
+    "mpn": "ESP32-S3-WROOM-1-N8",
+    "footprint": "SMD,25.5x18mm",
+    "supplier_footprint": "SMD,25.5x18mm",
+    "part_class": "Extended Part"
+  },
+  "MCU_ESP32C3": {
+    "lcsc": "C2934560",
+    "maker": "ESPRESSIF(乐鑫)",
+    "mpn": "ESP32-C3-WROOM-02-N4",
+    "footprint": "SMD,20x18mm",
+    "supplier_footprint": "SMD,20x18mm",
+    "part_class": "Extended Part"
+  },
+  "MCU_ESP32C6": {
+    "lcsc": "C6034714",
+    "maker": "ESPRESSIF(乐鑫)",
+    "mpn": "ESP32-C6-WROOM-1-N4",
+    "footprint": "SMD-28P",
+    "supplier_footprint": "SMD-28P",
+    "part_class": "Extended Part"
+  },
+  "RADIO_ESP32C5": {
+    "lcsc": "C54951860",
+    "maker": "ESPRESSIF(乐鑫)",
+    "mpn": "ESP32-C5-MINI-1-N4-V1.2",
+    "footprint": "SMD,21.3x15.4mm",
+    "supplier_footprint": "SMD,21.3x15.4mm",
+    "part_class": "Extended Part"
+  },
+  "LDO_1V8": {
+    "lcsc": "C176944",
+    "maker": "DIODES(美台)",
+    "mpn": "AP2112K-1.8TRG1",
+    "footprint": "SOT-23-5",
+    "supplier_footprint": "SOT-25",
+    "part_class": "Extended Part"
+  },
+  "LDO_3V3": {
+    "lcsc": "C6186",
+    "maker": "Advanced Monolithic Systems",
+    "mpn": "AMS1117-3.3",
+    "footprint": "SOT-223",
+    "supplier_footprint": "SOT-223",
+    "part_class": "Basic Part"
+  },
+  "BUCK_5V": {
+    "lcsc": "C454188",
+    "maker": "MPS",
+    "mpn": "MP1584EN",
+    "footprint": "SOIC-8-EP",
+    "supplier_footprint": "SOIC-8-EP",
+    "part_class": "Extended Part"
+  },
+  "BUCK_12V": {
+    "lcsc": "C7419982",
+    "maker": "TECH PUBLIC(台舟)",
+    "mpn": "LM2596S-ADJ",
+    "footprint": "TO-263-5",
+    "supplier_footprint": "TO-263-5L",
+    "part_class": "Extended Part"
+  },
+  "BUCK_24V": {
+    "lcsc": "C51661",
+    "maker": "XLSEMI(芯龙)",
+    "mpn": "XL4015E1",
+    "footprint": "TO-263-5",
+    "supplier_footprint": "TO-263-5",
+    "part_class": "Extended Part"
+  },
+  "ISO_DCDC": {
+    "lcsc": "C512048",
+    "maker": "RLT(瑞率特)",
+    "mpn": "B0505S-1WR3",
+    "footprint": "SIP-4",
+    "supplier_footprint": "SIP,11.6x6mm",
+    "part_class": "Extended Part"
+  },
+  "FUSE_PTC": {
+    "lcsc": "C142747",
+    "maker": "Littelfuse(美国力特)",
+    "mpn": "1812L110/33MR",
+    "footprint": "1812",
+    "supplier_footprint": "1812",
+    "part_class": "Extended Part"
+  },
+  "TVS_5V": {
+    "lcsc": "C113974",
+    "maker": "MDD(辰达半导体)",
+    "mpn": "SMBJ5.0A",
+    "footprint": "DO-214AA",
+    "supplier_footprint": "DO-214AA(SMB)",
+    "part_class": "Extended Part"
+  },
+  "DIODE_SS34": {
+    "lcsc": "C8678",
+    "maker": "MDD(辰达半导体)",
+    "mpn": "SS34",
+    "footprint": "SMA",
+    "supplier_footprint": "SMA(DO-214AC)",
+    "part_class": "Basic Part"
+  },
+  "USBLC6": {
+    "lcsc": "C7519",
+    "maker": "ST(意法半导体)",
+    "mpn": "USBLC6-2SC6",
+    "footprint": "SOT-23-6",
+    "supplier_footprint": "SOT-23-6L",
+    "part_class": "Extended Part"
+  },
+  "XTAL_12M": {
+    "lcsc": "C518157",
+    "maker": "LIMING(利明)",
+    "mpn": "3225-12.00-10-10-10/A",
+    "footprint": "3225-4P",
+    "supplier_footprint": "SMD3225-4P",
+    "part_class": "Extended Part"
+  },
+  "CONN_USB_C": {
+    "lcsc": "C165948",
+    "maker": "韩国韩荣",
+    "mpn": "TYPE-C-31-M-12",
+    "footprint": "USB-C-SMD",
+    "supplier_footprint": "SMD",
+    "part_class": "Extended Part"
+  },
+  "SENSOR_BME680": {
+    "lcsc": "C125972",
+    "maker": "Bosch(博世)",
+    "mpn": "BME680",
+    "footprint": "LGA-8",
+    "supplier_footprint": "LGA-8",
+    "part_class": "Extended Part"
+  },
+  "SENSOR_SHT40": {
+    "lcsc": "C2909890",
+    "maker": "Sensirion(瑞士盛思锐)",
+    "mpn": "SHT40-AD1B-R2",
+    "footprint": "DFN-4-EP(1.5x1.5)",
+    "supplier_footprint": "DFN-4-EP(1.5x1.5)",
+    "part_class": "Extended Part"
+  },
+  "SENSOR_ICM42688": {
+    "lcsc": "C1850418",
+    "maker": "TDK InvenSense(应美盛)",
+    "mpn": "ICM-42688-P",
+    "footprint": "LGA-14",
+    "supplier_footprint": "LGA-14(2.5x3)",
+    "part_class": "Extended Part"
+  },
+  "SENSOR_BH1750": {
+    "lcsc": "C78960",
+    "maker": "ROHM(罗姆)",
+    "mpn": "BH1750FVI-TR",
+    "footprint": "WSOF-6",
+    "supplier_footprint": "WSOF-6",
+    "part_class": "Extended Part"
+  },
+  "SENSOR_BMP390": {
+    "lcsc": "C5124834",
+    "maker": "Bosch(博世)",
+    "mpn": "BMP390",
+    "footprint": "LGA-10",
+    "supplier_footprint": "LGA-10(2x2)",
+    "part_class": "Extended Part"
+  },
+  "ADC_ADS1115": {
+    "lcsc": "C37593",
+    "maker": "TI(德州仪器)",
+    "mpn": "ADS1115IDGSR",
+    "footprint": "VSSOP-10",
+    "supplier_footprint": "VSSOP-10",
+    "part_class": "Extended Part"
+  },
+  "ADC_MCP3208": {
+    "lcsc": "C16939",
+    "maker": "MICROCHIP(美国微芯)",
+    "mpn": "MCP3208-CI/SL",
+    "footprint": "SOIC-16",
+    "supplier_footprint": "SOIC-16",
+    "part_class": "Extended Part"
+  },
+  "DRV_DRV8833": {
+    "lcsc": "C50506",
+    "maker": "TI(德州仪器)",
+    "mpn": "DRV8833PWPR",
+    "footprint": "HTSSOP-16-EP",
+    "supplier_footprint": "TSSOP-16-EP",
+    "part_class": "Extended Part"
+  },
+  "DRV_DRV8313": {
+    "lcsc": "C92482",
+    "maker": "TI(德州仪器)",
+    "mpn": "DRV8313PWPR",
+    "footprint": "HTSSOP-28-EP",
+    "supplier_footprint": "HTSSOP-28",
+    "part_class": "Extended Part"
+  },
+  "DRV_A4988": {
+    "lcsc": "C38437",
+    "maker": "ALLEGRO(美国埃戈罗)",
+    "mpn": "A4988SETTR-T",
+    "footprint": "QFN-28-EP",
+    "supplier_footprint": "WQFN-28-EP(5x5)",
+    "part_class": "Extended Part"
+  },
+  "MOS_AON6410": {
+    "lcsc": "C29779253",
+    "maker": "VBsemi Elec",
+    "mpn": "AON6410-VB",
+    "footprint": "DFN5x6-8",
+    "supplier_footprint": "DFN5x6-8"
+  },
+  "BUCK_LED": {
+    "lcsc": "C347356",
+    "maker": "UMW(友台半导体)",
+    "mpn": "PT4115",
+    "footprint": "SOT-89-5",
+    "supplier_footprint": "SOT-89-5",
+    "part_class": "Extended Part"
+  },
+  "RS485_SP3485": {
+    "lcsc": "C8963",
+    "maker": "MaxLinear(迈凌)",
+    "mpn": "SP3485EN-L/TR",
+    "footprint": "SOIC-8",
+    "supplier_footprint": "SOIC-8",
+    "part_class": "Basic Part"
+  },
+  "CAN_TJA1051": {
+    "lcsc": "C38695",
+    "maker": "NXP(恩智浦)",
+    "mpn": "TJA1051T/3/1J",
+    "footprint": "SOIC-8",
+    "supplier_footprint": "SOIC-8-150mil",
+    "part_class": "Extended Part"
+  },
+  "ETH_W5500": {
+    "lcsc": "C32843",
+    "maker": "WIZNET",
+    "mpn": "W5500",
+    "footprint": "LQFP-48",
+    "supplier_footprint": "LQFP-48(7x7)",
+    "part_class": "Extended Part"
+  },
+  "RADIO_LORA": {
+    "lcsc": "C191341",
+    "maker": "SEMTECH",
+    "mpn": "SX1262IMLTRT",
+    "footprint": "QFN-24-EP",
+    "supplier_footprint": "QFN-24-EP(4x4)",
+    "part_class": "Extended Part"
+  },
+  "OPAMP_MCP6002": {
+    "lcsc": "C116706",
+    "maker": "MICROCHIP(美国微芯)",
+    "mpn": "MCP6002-I/SN",
+    "footprint": "SOIC-8",
+    "supplier_footprint": "SOIC-8",
+    "part_class": "Extended Part"
+  },
+  "REF_REF3033": {
+    "lcsc": "C36658",
+    "maker": "TI(德州仪器)",
+    "mpn": "REF3033AIDBZR",
+    "footprint": "SOT-23-3",
+    "supplier_footprint": "SOT-23",
+    "part_class": "Extended Part"
+  },
+  "ISO_ADUM1201": {
+    "lcsc": "C579376",
+    "maker": "ADI(亚德诺)",
+    "mpn": "ADUM1201BRZ",
+    "footprint": "SOIC-8",
+    "supplier_footprint": "SOIC-8",
+    "part_class": "Extended Part"
+  },
+  "CAP_100N": {
+    "lcsc": "C1525",
+    "maker": "SAMSUNG(三星)",
+    "mpn": "CL05B104KO5NNNC",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Basic Part"
+  },
+  "CAP_10U": {
+    "lcsc": "C15850",
+    "maker": "SAMSUNG(三星)",
+    "mpn": "CL21A106KAYNNNE",
+    "footprint": "0805",
+    "supplier_footprint": "0805",
+    "part_class": "Basic Part"
+  },
+  "R_10K": {
+    "lcsc": "C25744",
+    "maker": "UNI-ROYAL(厚声)",
+    "mpn": "0402WGF1002TCE",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Basic Part"
+  },
+  "R_1K": {
+    "lcsc": "C11702",
+    "maker": "UNI-ROYAL(厚声)",
+    "mpn": "0402WGF1001TCE",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Basic Part"
+  },
+  "R_5K1": {
+    "lcsc": "C25905",
+    "maker": "UNI-ROYAL(厚声)",
+    "mpn": "0402WGF5101TCE",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Basic Part"
+  },
+  "FERRITE": {
+    "lcsc": "C76884",
+    "maker": "muRata(村田)",
+    "mpn": "BLM15AG601SN1D",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Extended Part"
+  },
+  "NCP1117": {
+    "lcsc": "C26537",
+    "maker": "onsemi(安森美)",
+    "mpn": "NCP1117ST33T3G",
+    "footprint": "SOT-223",
+    "supplier_footprint": "SOT-223",
+    "part_class": "Extended Part"
+  },
+  "FLASH": {
+    "lcsc": "C82317",
+    "maker": "Winbond(华邦)",
+    "mpn": "W25Q16JVSSIQ",
+    "footprint": "SOIC-8-208mil",
+    "supplier_footprint": "SOIC-8-208mil",
+    "part_class": "Extended Part"
+  },
+  "L_3U3": {
+    "lcsc": "C42411119",
+    "maker": "ABRACON",
+    "mpn": "AOTA-B201610S3R3-101-T",
+    "footprint": "0806",
+    "supplier_footprint": "0806",
+    "part_class": "Extended Part"
+  },
+  "CAP_15P": {
+    "lcsc": "C696887",
+    "maker": "CCTC(三环)",
+    "mpn": "TCC0402COG150K500AT",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Extended Part"
+  },
+  "CAP_4U7": {
+    "lcsc": "C380302",
+    "maker": "CCTC(三环)",
+    "mpn": "TCC0402X5R475M6R3AT",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Extended Part"
+  },
+  "R_27": {
+    "lcsc": "C25100",
+    "maker": "UNI-ROYAL(厚声)",
+    "mpn": "0402WGF270JTCE",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Extended Part"
+  },
+  "R_33": {
+    "lcsc": "C25105",
+    "maker": "UNI-ROYAL(厚声)",
+    "mpn": "0402WGF330JTCE",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Basic Part"
+  },
+  "CONN_HDR_1X4": {
+    "lcsc": "C6095811",
+    "maker": "Wurth(伍尔特)",
+    "mpn": "61000418221",
+    "footprint": "SMD,P=2.54mm",
+    "supplier_footprint": "SMD,P=2.54mm",
+    "part_class": "Extended Part"
+  },
+  "LDO_PWR_LED": {
+    "lcsc": "C12624",
+    "maker": "KENTO",
+    "mpn": "KT-0603G",
+    "footprint": "0603",
+    "supplier_footprint": "0603",
+    "part_class": "Extended Part"
+  },
+  "CAP_100U": {
+    "lcsc": "C2983322",
+    "maker": "HRK(鸿瑞凯电子)",
+    "mpn": "GVT1V107M0608CNVC",
+    "footprint": "SMD,D6.3xL7.7mm",
+    "supplier_footprint": "SMD,D6.3xL7.7mm",
+    "part_class": "Extended Part"
+  },
+  "CAP_22P": {
+    "lcsc": "C115618",
+    "maker": "EYANG(宇阳科技)",
+    "mpn": "C0402C0G220J500NTB",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Extended Part"
+  },
+  "CONN_FPC_24": {
+    "lcsc": "C54333851",
+    "maker": "Minlenda(敏连达)",
+    "mpn": "MLD-FPC-05-24P-H20",
+    "footprint": "SMD,P=0.5mm,卧贴",
+    "supplier_footprint": "SMD,P=0.5mm,卧贴",
+    "part_class": "Extended Part"
+  },
+  "CONN_HDR_2X5": {
+    "lcsc": "C59983",
+    "maker": "BOOMELE(博穆精密)",
+    "mpn": "1.27-2*5PLTM",
+    "footprint": "SMD,P=1.27mm",
+    "supplier_footprint": "SMD,P=1.27mm",
+    "part_class": "Extended Part"
+  },
+  "CONN_SCREW_2P": {
+    "lcsc": "C475092",
+    "maker": "KEFA(科发)",
+    "mpn": "KF129-5.08-2P",
+    "footprint": "插件,P=5.08mm",
+    "supplier_footprint": "插件,P=5.08mm",
+    "part_class": "Extended Part"
+  },
+  "CONN_SCREW_4P": {
+    "lcsc": "C42377749",
+    "maker": "KANGNEX(康奈克斯电气)",
+    "mpn": "WJ500V-5.08-04P-14-00A",
+    "footprint": "插件,P=5.08mm",
+    "supplier_footprint": "插件,P=5.08mm",
+    "part_class": "Extended Part"
+  },
+  "L_1U5": {
+    "lcsc": "C5289354",
+    "maker": "XR(祥如)",
+    "mpn": "XRNR4030-1.5uH/N",
+    "footprint": "SMD,4x4mm",
+    "supplier_footprint": "SMD,4x4mm",
+    "part_class": "Extended Part"
+  },
+  "L_22U": {
+    "lcsc": "C2041465",
+    "maker": "BOURNS",
+    "mpn": "SRP1265A-220M",
+    "footprint": "SMD,13.5x12.5mm",
+    "supplier_footprint": "SMD,13.5x12.5mm",
+    "part_class": "Extended Part"
+  },
+  "R_330": {
+    "lcsc": "C25104",
+    "maker": "UNI-ROYAL(厚声)",
+    "mpn": "0402WGF3300TCE",
+    "footprint": "0402",
+    "supplier_footprint": "0402",
+    "part_class": "Basic Part"
+  },
+  "R_SHUNT_0R1": {
+    "lcsc": "C841790",
+    "maker": "Milliohm(毫欧)",
+    "mpn": "HoGT2512-2W-100mR-1%",
+    "footprint": "2512",
+    "supplier_footprint": "2512",
+    "part_class": "Extended Part"
+  },
+  "XTAL_32K": {
+    "lcsc": "C280830",
+    "maker": "NDK",
+    "mpn": "NX3215SA-32.768kHz-EXS00A-MU00202",
+    "footprint": "SMD3215-2P",
+    "supplier_footprint": "SMD3215-2P",
+    "part_class": "Extended Part"
+  }
+}

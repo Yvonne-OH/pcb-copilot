@@ -8,7 +8,6 @@ import json
 import os
 import pathlib
 import queue
-import shutil
 import subprocess
 import sys
 import threading
@@ -28,6 +27,25 @@ def _sha256_file(path: pathlib.Path) -> str:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def verify_manifests(root, manifests):
+    """Count malformed entries as failures, including empty manifests."""
+    checked = bad = 0
+    for mf in manifests:
+        base = mf.parent.parent if mf.parent.name == "production" else mf.parent
+        lines = mf.read_text(encoding="utf-8-sig").splitlines()
+        seen = set()
+        for raw in lines or [""]:
+            checked += 1
+            expected, sep, relative = raw.partition("  ")
+            target = (base / relative).resolve()
+            if (not sep or len(expected) != 64 or pathlib.Path(relative).is_absolute()
+                    or not target.is_relative_to(root) or not target.is_file()
+                    or target in seen or _sha256_file(target) != expected.lower()):
+                bad += 1
+            seen.add(target)
+    return checked, bad
 
 
 class WorkflowRun:
@@ -82,6 +100,7 @@ class WorkflowRun:
             st["summary"] = summary
         if log:
             st["logs"].append(log)
+        self.persist()
         self.emit("stage", {"id": sid, "status": status, "summary": st["summary"], "log": log})
 
     def cancel(self) -> None:
@@ -104,15 +123,16 @@ class WorkflowRun:
             self._execute()
         except Exception as exc:
             self.status = "failed"
-            self.emit("done", {"status": "failed", "error": str(exc)})
+            self.emit("done", {"status": "failed", "error": type(exc).__name__})
         finally:
-            try:
-                RUNS_DIR.mkdir(parents=True, exist_ok=True)
-                (RUNS_DIR / f"{self.id}.json").write_text(
-                    json.dumps(self.snapshot(), ensure_ascii=False, indent=2), encoding="utf-8"
-                )
-            except Exception:
-                pass
+            self.ai_cfg.clear()
+            self.persist()
+
+    def persist(self):
+        RUNS_DIR.mkdir(parents=True,exist_ok=True)
+        temp=RUNS_DIR/(self.id+".tmp")
+        temp.write_text(json.dumps(self.snapshot(),ensure_ascii=False))
+        temp.replace(RUNS_DIR/(self.id+".json"))
 
     def _check_cancel(self) -> bool:
         if self._cancelled:
@@ -135,11 +155,11 @@ class WorkflowRun:
         rc = ai_client.resolve_config(self.ai_cfg)
         brief_ctx = {
             "name": scan["name"],
-            "boards": scan["boards"],
+            "boards": [{"name":b["name"]} for b in scan["boards"]],
             "counts": scan["counts"],
             "cam_named_nets": (scan.get("cam_audit") or {}).get("named_net_count"),
         }
-        if rc["has_key"] or rc["protocol"] == "ollama":
+        if not self.ai_cfg.get("offline") and (rc["has_key"] or rc["protocol"] == "ollama"):
             try:
                 sys_prompt = ai_client.build_system_prompt(brief_ctx) + "\n请严格输出简洁 JSON，字段包含 locked_constraints, movable_candidates, verification_gates, execution_steps, risk_note。"
                 res = ai_client.chat_completion(
@@ -153,10 +173,10 @@ class WorkflowRun:
                     "wish": self.wish,
                     "raw_text": res["text"],
                 }
-                self._set_stage("S0", "done", f"AI 规划完成（{res['provider']}/{res['model']}）", f"✓ AI ({res['model']}) returned structured plan")
+                self._set_stage("S0", "done", f"AI 规划完成（{res['provider']}/{res['model']}）", f"✓ AI ({res['model']}) returned planning text")
             except Exception as exc:
                 self.plan = ai_client.heuristic_wish_plan(self.wish, brief_ctx)
-                self._set_stage("S0", "done", "AI 调用失败，已降级本地规则规划", f"! AI fallback: {exc}")
+                self._set_stage("S0", "warn", "AI 调用失败，已降级本地规则规划", f"! AI fallback: {type(exc).__name__}")
         else:
             self.plan = ai_client.heuristic_wish_plan(self.wish, brief_ctx)
             self._set_stage("S0", "done", "离线规则规划完成（可填入 API Key 启用大模型）", "✓ offline rule planner generated change_spec")
@@ -169,13 +189,13 @@ class WorkflowRun:
         self._set_stage("S1", "running", "探测 lceda-pro 与备份守卫…", "$ lceda-pro doctor && session list")
         doc = eda_bridge.doctor()
         if doc["available"]:
-            self._set_stage("S1", "running", f"CLI 已检测到（connected={doc['connected']}）", f"✓ cli={doc['cli_path']} sessions={len(doc['sessions'])}")
+            self._set_stage("S1", "running", f"CLI 已检测到（connected={doc['connected']}）", f"✓ lceda-pro sessions={len(doc['sessions'])}")
         else:
             self._set_stage("S1", "running", "CLI 未安装，继续执行离线文件级核验", "! lceda-pro not found; offline file verification enabled")
 
         backup_info = None
         if self.create_backup:
-            bk_root = pathlib.Path.home() / ".pcb-copilot" / "backups"
+            bk_root = RUNS_DIR.parent / "backups"
             guard = REPO_ROOT / "scripts" / "lceda_session_guard.py"
             proc = subprocess.run(
                 [sys.executable, str(guard), "backup", "--src", self.project_dir, "--dst", str(bk_root), "--tag", f"run_{self.id}"],
@@ -185,7 +205,7 @@ class WorkflowRun:
                 backup_info = json.loads(proc.stdout)
                 self._set_stage("S1", "done", f"已备份 {backup_info['files']} 个文件并通过 SHA-256", f"✓ backup -> {backup_info['backup_dir']}")
             else:
-                self._set_stage("S1", "warn", "备份跳过（检查权限）", f"! backup failed: {proc.stderr[:200]}")
+                self._set_stage("S1", "warn", "备份跳过（检查权限）", f"! backup failed: exit {proc.returncode}")
         else:
             self._set_stage("S1", "done", "只读演练模式（未写入原工程）", "✓ readonly guard active: zero mutation to source project")
         if self._check_cancel():
@@ -205,7 +225,8 @@ class WorkflowRun:
         self._set_stage("S3", "running", "校验原理图 .esch2 格式与必填字段…", "$ validate .esch2 (TEXT.strikeout & NDJSON)")
         sch_results = []
         sch_issues = 0
-        for s in scan["schematics"][:6]:
+        for s in scan["schematics"]:
+            if self._check_cancel():return
             res = eda_bridge.validate_esch2(pathlib.Path(s["file"]))
             sch_results.append({"name": res["name"], "passed": res["passed"], "missing_strikeout": res["static_check"]["texts_missing_strikeout"], "invalid_lines": res["static_check"]["invalid_lines"]})
             if not res["passed"]:
@@ -214,7 +235,7 @@ class WorkflowRun:
             else:
                 self._set_stage("S3", "running", "", f"✓ {res['name']}: schema OK ({res['static_check']['total_records']} records)")
         if not sch_results:
-            self._set_stage("S3", "done", "未发现 .esch2 文件（跳过源校验）", "• no .esch2 sheets found")
+            self._set_stage("S3", "warn", "未发现 .esch2 文件（跳过源校验）", "• no .esch2 sheets found")
         elif sch_issues:
             self._set_stage("S3", "warn", f"检出 {sch_issues} 份原理图存在格式缺陷（需补齐必填字段）", f"⚠ {sch_issues}/{len(sch_results)} schematic(s) flagged")
         else:
@@ -226,8 +247,8 @@ class WorkflowRun:
         # S4: Layout dry-run plan gate
         self._set_stage(
             "S4", "done",
-            "安全门禁：布局变更计划已生成（需人工确认后方可在隔离副本写入）",
-            "✓ layout patch prepared · waiting explicit human confirmation before mutating .epcb2",
+            "只读巡检 · 未编辑 PCB，未运行原生 DRC",
+            "只读检查，不写入工程",
         )
         time.sleep(0.18)
 
@@ -235,72 +256,46 @@ class WorkflowRun:
         layer_roles = [g["role"] for g in scan["gerber_layers"]]
         self._set_stage(
             "S5", "done",
-            f"已识别 Gerber 层：{', '.join(layer_roles) or '无'}（防 L2↔L16 层互换校验就绪）",
+            f"已识别 Gerber 层：{', '.join(layer_roles) or '无'}（仅层清单，未验证内层网络）",
             f"✓ layer inventory: {layer_roles or ['none']}",
         )
         time.sleep(0.18)
 
-        # S6: Real Gerber cam_audit evaluation
-        self._set_stage("S6", "running", "执行 Gerber 实铜连通与间距门禁…", "$ python3 scripts/gerber_continuity_summary.py --min-gap 0.12")
-        cam_eval = None
-        if scan.get("cam_audit_path"):
-            helper = REPO_ROOT / "scripts" / "gerber_continuity_summary.py"
-            proc = subprocess.run(
-                [sys.executable, str(helper), "--audit", scan["cam_audit_path"], "--min-gap", "0.12"],
-                capture_output=True, text=True,
-            )
-            try:
-                cam_eval = json.loads(proc.stdout)
-            except Exception:
-                cam_eval = None
-            if cam_eval and cam_eval.get("overall_pass"):
-                self._set_stage(
-                    "S6", "done",
-                    f"{cam_eval['named_net_count']} 命名网络 · 开/短/漏 0/0/0 · 四层间距 ≥0.120 mm",
-                    f"✓ CAM PASS: nets={cam_eval['named_net_count']} opens=0 shorts=0 gaps={[(g['layer'], g['min_spacing_mm']) for g in cam_eval.get('layer_gaps', [])]}",
-                )
-            elif cam_eval:
-                self._set_stage(
-                    "S6", "warn",
-                    f"检出 CAM 门禁未通过（需回流 S4/S5 修复）",
-                    f"⚠ CAM FAIL: gates={cam_eval.get('gates')}",
-                )
-            else:
-                self._set_stage("S6", "warn", "cam_audit.json 解析失败", f"! {proc.stderr[:200]}")
-        else:
-            self._set_stage("S6", "done", "未发现 cam_audit.json（可先导出 Gerber 后运行实铜审计）", "• no cam_audit.json in target folder")
+        self._set_stage("S6","running","复核已有 CAM 记录")
+        cam_eval = {}
+        for group in scan.get("variants") or [dict(name=scan["name"],cam_audit_path=scan.get("cam_audit_path"))]:
+            audit = group["cam_audit_path"]
+            result = {}
+            if audit:
+                proc = subprocess.run([sys.executable,str(REPO_ROOT/"scripts/gerber_continuity_summary.py"),
+                    "--audit",audit,"--min-gap","0.12"],capture_output=True,text=True,timeout=30)
+                try:
+                    result = json.loads(proc.stdout)
+                except ValueError:
+                    result = {"overall_pass":False,"error":"CAM 审计记录无法解析"}
+            cam_eval[group["name"]] = result
+        status = "done" if all(r.get("overall_pass") for r in cam_eval.values()) else "warn"
+        msg = " · ".join(f"{k} {v.get('named_net_count','—')} 网 {'通过' if v.get('overall_pass') else '待核'}" for k,v in cam_eval.items())
+        self._set_stage("S6",status,"已有记录 · "+msg,msg)
         if self._check_cancel():
             return
-        time.sleep(0.18)
 
         # S7: 2D / 3D / Deliverables ready
         boxes_n = len((scan.get("scene_3d") or {}).get("boxes", []))
         self._set_stage(
-            "S7", "done",
+            "S7", "done" if boxes_n and not scan["scene_3d"].get("warnings") else "warn",
             f"预览已刷新：{c['images']} 图片 · {c['pdfs']} PDF · {c['steps']} STEP · 3D 体素 {boxes_n} 个",
-            f"✓ interactive viewers updated (schematic / gerber-pcb / 3d-stackup={boxes_n} boxes)",
+            f"预览数据统计，三维包络 {boxes_n} 个",
         )
         time.sleep(0.15)
 
         # S8: SHA256SUMS manifest verification & HOLD verdict
-        sha_status = "none"
-        if scan.get("sha_manifests"):
-            mf = pathlib.Path(scan["sha_manifests"][0]["path"])
-            checked = 0
-            bad = 0
-            for raw in mf.read_text(encoding="utf-8", errors="replace").splitlines():
-                if "  " not in raw:
-                    continue
-                exp, rel = raw.strip().split("  ", 1)
-                fp = mf.parent / rel
-                if fp.exists():
-                    checked += 1
-                    if _sha256_file(fp) != exp:
-                        bad += 1
-            sha_status = f"{checked - bad}/{checked} ok"
-            self._set_stage("S8", "done", f"归档复核完成（SHA256 {sha_status}）· 维持 HOLD", f"✓ manifest {mf.name}: {sha_status} · state=HOLD")
-        else:
-            self._set_stage("S8", "done", "运行报告已保存 · 物理验证维持 HOLD", "✓ run report persisted · state=HOLD_DIGITAL_VERIFIED_PENDING_PHYSICAL")
+        manifests = [pathlib.Path(m["path"]) for m in scan.get("sha_manifests", [])]
+        checked, bad = verify_manifests(pathlib.Path(self.project_dir), manifests)
+        sha_status = f"{checked - bad}/{checked} ok" if checked else "未提供 SHA256 清单"
+        state = "done" if checked and not bad else "warn"
+        self._set_stage("S8",state,f"归档复核 · {sha_status} · 维持 HOLD",
+                        f"manifest count={len(manifests)}: {sha_status} · state=HOLD")
 
         self.report = {
             "project": scan["name"],
@@ -310,7 +305,7 @@ class WorkflowRun:
             "backup": backup_info,
             "eda_available": doc["available"],
             "sha_status": sha_status,
-            "hold_state": "HOLD_DIGITAL_VERIFIED_PENDING_PHYSICAL",
+            "hold_state": "HOLD",
         }
         self.status = "done"
         self.emit("done", {"status": "done", "report": self.report})

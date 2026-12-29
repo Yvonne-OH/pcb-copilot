@@ -1,3 +1,5 @@
+> 本文描述 Agent 设计目标。工作台巡检只读执行，实际覆盖范围和未实现项见 [验收清单](ACCEPTANCE.md)。
+
 # PCB Copilot 9 阶段闭环 Workflow 规范
 
 机器可读定义见 [`skills/pcb-copilot-lceda/workflows/pcb-wish-loop.workflow.json`](../skills/pcb-copilot-lceda/workflows/pcb-wish-loop.workflow.json)。

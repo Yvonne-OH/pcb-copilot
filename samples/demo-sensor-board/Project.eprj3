@@ -1,0 +1,51 @@
+{
+  "name": "Demo_Sensor",
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "c397ba3f187cc1a5": {
+        "uuid": "c397ba3f187cc1a5",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "cb04e09804770c43": {
+        "uuid": "cb04e09804770c43",
+        "name": "Schematic1",
+        "board": "c397ba3f187cc1a5",
+        "source": ""
+      }
+    },
+    "sheets": {
+      "ad09423fd4b824cc": {
+        "uuid": "ad09423fd4b824cc",
+        "title": "P1",
+        "schematic_uuid": "cb04e09804770c43",
+        "zIndex": 1,
+        "source": ""
+      }
+    },
+    "pcbs": {
+      "5c7e43451b856583": {
+        "uuid": "5c7e43451b856583",
+        "title": "PCB1",
+        "board": "c397ba3f187cc1a5",
+        "parent_uuid": "",
+        "source": ""
+      }
+    },
+    "panels": {},
+    "blockSymbols": {},
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "default_sheet": "ad09423fd4b824cc",
+  "config": {
+    "defaultSheet": "ad09423fd4b824cc",
+    "settings": {}
+  },
+  "boards": [],
+  "ticket": 1,
+  "g_ticket": 1
+}

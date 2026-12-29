@@ -28,7 +28,7 @@
         <button class="seg-btn active" data-view="dev">一键开发</button>
         <button class="seg-btn" data-view="flow">工作流</button>
         <button class="seg-btn" data-view="workbench">工作台</button>
-        <button class="seg-btn" data-view="schematic">原理图</button>
+        <button class="seg-btn" data-view="schematic">图纸与检查</button>
         <button class="seg-btn" data-view="pcb">PCB / Gerber</button>
         <button class="seg-btn" data-view="view3d">3D 视图</button>
         <button class="seg-btn" data-view="bom">BOM 成本</button>
@@ -106,7 +106,7 @@
             <button class="btn sm" id="gotoAiSettings" type="button">配置 AI</button>
           </div>
           <div class="chat-messages" id="chatMessages">
-            <div class="msg assistant"><div class="meta">PCB Copilot · Ready</div>你好！我已加载当前工程的真实扫描上下文。你可以直接描述你的硬件修改需求（例如“缩短底板 5 mm”“检查原理图格式缺陷”“核对四层 Gerber 间距”），或者点击「启动 9 阶段执行」自动运行检查并实时查看进度。</div>
+            <div class="msg assistant"><div class="meta">PCB Copilot · Ready</div>你好！请确认当前工程已加载。你可以直接描述你的硬件修改需求（例如“缩短底板 5 mm”“检查原理图格式缺陷”“核对四层 Gerber 间距”），或者点击「启动 9 阶段执行」自动运行检查并实时查看进度。</div>
           </div>
           <div class="quick-chips" id="quickWishChips">
             <button class="chip" data-wish="对当前工程执行全流程巡检：检查 .esch2 格式缺陷、Gerber 实铜门禁与 3D 装配包络">全工程巡检</button>
@@ -118,11 +118,11 @@
             <textarea id="wishInput" rows="2" placeholder="输入你的硬件需求或问题…（Shift+Enter 换行）"></textarea>
             <div class="chat-actions">
               <label style="display:flex;align-items:center;gap:6px;font-size:0.76rem;color:var(--text-secondary);cursor:pointer;">
-                <input type="checkbox" id="backupToggle" /> 改前生成 SHA-256 备份
+                <input type="checkbox" id="enableAI" /> 对话和巡检调用模型（可能收费）</label><label><input type="checkbox" id="backupToggle" /> 改前生成 SHA-256 备份
               </label>
               <div style="display:flex;gap:8px;">
                 <button class="btn sm" id="sendChatBtn" type="button">发送对话</button>
-                <button class="btn primary sm" id="runWorkflowBtn" type="button">▶ 启动 9 阶段执行</button>
+                <button class="btn sm" id="stopAudit">取消巡检</button><button class="btn primary sm" id="runWorkflowBtn" type="button">▶ 启动 9 阶段执行</button>
               </div>
             </div>
           </div>
@@ -142,7 +142,7 @@
                 <div class="dots"><span></span><span></span><span></span></div>
                 <span class="mono" id="termTitle">execution stream · idle</span>
               </div>
-              <div class="terminal-body" id="liveLogBody">等待启动执行… 点击右侧任意示例芯片或「▶ 运行巡检」即可真实跑通 9 阶段核验流水线。</div>
+              <div class="terminal-body" id="liveLogBody">等待启动执行… 点击右侧任意示例芯片或「▶ 运行巡检」启动 9 阶段巡检，缺少证据的步骤需人工复核。</div>
             </div>
           </div>
 
@@ -167,27 +167,25 @@
       <div class="section-head hero">
         <div>
           <div class="eyebrow">One-Click Hardware</div>
-          <h2>任意硬件一键开发</h2>
-          <p>选品类 → 填参数 → 一句话需求。自动生成原理图（嘉立创真格式）、PCB、Gerber、BOM 与生产资料包 —— 每一步都可复核、可重跑。</p>
+          <h2>硬件方案生成</h2>
+          <p>解析需求，确认参数，再生成可编辑源文件、Gerber、装配包络与成本清单。全程保留 HOLD。</p>
         </div>
         <div class="actions">
           <button class="btn" id="devPreviewBtn" type="button">生成方案预览</button>
           <button class="btn primary" id="devRunBtn" type="button">▶ 一键开发</button>
         </div>
       </div>
+      <div class="panel studio-row" id="runTools">
+        <select id="savedRuns" aria-label="历史生成任务"><option>生成记录</option></select>
+        <button class="btn sm" id="retry" disabled>按原参数重试</button><button class="btn sm" id="stopGen" disabled>取消生成</button>
+        <label><input id="useExperts" type="checkbox"> 使用设置中的专家 API（可能收费）</label>
+        <span id="runState" role="status">本地规则 · 等待输入</span>
+      </div>
       <div class="dev-grid">
         <div class="panel dev-form">
           <div class="step">
-            <div class="step-head"><span class="step-no">1</span><h3>选择硬件品类</h3><span class="hint">10 类硬件 · 参数化器件库</span></div>
-            <div class="cat-grid" id="catGrid"></div>
-          </div>
-          <div class="step">
-            <div class="step-head"><span class="step-no">2</span><h3>设计参数</h3><span class="hint">决定器件选型与设计规则</span></div>
-            <div id="paramForm" class="param-form"></div>
-          </div>
-          <div class="step">
-            <div class="step-head"><span class="step-no">3</span><h3>一句话需求</h3><span class="hint">可选，用于 AI 规划与风险提示</span></div>
-            <textarea id="devWish" rows="3" placeholder="例如：室外温湿度采集，4 路 4-20mA 输入，RS485 上报，工业级温度，板宽不超过 60 mm"></textarea>
+            <div class="step-head"><span class="step-no">1</span><h3>一句话需求</h3><span class="hint"><button class="btn sm" id="interpret">解析并回填</button></span></div>
+            <div class="hint" id="interpreted"></div><textarea id="devWish" rows="3" placeholder="例如：室外温湿度采集，4 路 4-20mA 输入，RS485 上报，工业级温度，板宽不超过 60 mm"></textarea>
             <div class="quick-chips" id="devWishChips">
               <button class="chip" data-wish="工业级温湿度 + 4 路模拟输入，RS485 上报，板宽不超过 60 mm">采集板</button>
               <button class="chip" data-wish="24V 输入、5V/3A 输出的降压电源板，纹波小于 50 mV">电源板</button>
@@ -195,8 +193,18 @@
               <button class="chip" data-wish="1.54 寸 IPS 屏 + 电容触摸的人机板，SPI 接口">人机板</button>
             </div>
           </div>
+          <div class="step">
+            <div class="step-head"><span class="step-no">2</span><h3>选择硬件品类</h3><span class="hint">13 类硬件 · 参数化器件库</span></div>
+            <div class="cat-grid" id="catGrid"></div>
+          </div>
+          <div class="step">
+            <div class="step-head"><span class="step-no">3</span><h3>设计参数</h3><span class="hint">决定器件选型与设计规则</span></div>
+            <div id="paramForm" class="param-form"></div>
+          </div>
         </div>
         <div class="dev-side">
+          <div class="panel" id="livePanel" hidden><div class="panel-head"><h3 id="liveLabel">生成中</h3><span class="badge amber">HOLD</span></div>
+          <canvas id="liveCanvas" width="1040" height="570"></canvas><div id="liveInfo"></div></div>
           <div class="panel" id="devPreviewPanel">
             <div class="panel-head"><h3>方案预览</h3><span class="hint">生成后可复核</span></div>
             <div id="devPreviewBody"></div>
@@ -249,6 +257,16 @@
 
     <!-- ==================== VIEW 2: SCHEMATIC ==================== -->
     <section id="view-schematic" class="view">
+      <div class="panel replay">
+        <div class="studio-row"><h2>工程图纸</h2><span class="badge amber" id="drawingMode">HOLD</span>
+        <select id="sheetPick" aria-label="原理图或 PCB"></select>
+        <input class="input" id="locate" placeholder="位号或网络 · 回车定位">
+        <button class="btn sm" id="redraw">逐笔回放</button></div>
+        <div class="replay-grid"><div><canvas id="drawing" width="1560" height="850"></canvas>
+        <div class="studio-row"><span id="drawingStats"></span><input type="range" id="scrub" aria-label="绘图进度" value="0" min="0" max="1000"></div></div>
+        <aside><h3>工程检查</h3><div id="boardFacts"></div><div id="issues"></div></aside></div>
+        <p class="hint" id="holdNote"></p>
+      </div>
       <div class="section-head">
         <div>
           <h2>原理图检视与 <code>.esch2</code> 实时校验</h2>
@@ -279,7 +297,7 @@
           <p>拖动平移、滚轮缩放、实时显示毫米坐标 <code>(X, Y)</code>，支持任意多层板 Gerber 独立开关。</p>
         </div>
         <div style="display:flex;gap:8px;">
-          <button class="btn sm" id="pcbFitBtn" type="button">适应视口</button>
+          <select id="layerBoard" aria-label="Gerber 板卡"></select><button class="btn sm" id="pcbFitBtn" type="button">适应视口</button>
           <button class="btn sm" id="pcbReloadBtn" type="button">重载图层</button>
         </div>
       </div>
@@ -349,14 +367,15 @@
           </div>
         </div>
       </div>
-      <div class="panel" style="margin-top:14px;">
-        <h3 style="margin:0 0 10px;font-size:0.94rem;">Lab2350 V4.3.9 STEP 实导参考图集（点击放大）</h3>
-        <div class="gallery" id="stepRefGallery"></div>
-      </div>
     </section>
 
     <!-- ==================== VIEW 5: KNOWLEDGE & SKILL ==================== -->
     <section id="view-knowledge" class="view">
+      <div class="panel" style="margin-top:14px;">
+        <h3 style="margin:0 0 10px;font-size:0.94rem;">Lab2350 V4.3.9 历史案例图集，与当前工程无关（点击放大）</h3>
+        <div class="gallery" id="stepRefGallery"></div>
+      </div>
+
       <div class="grid-2" style="margin-bottom:14px;">
         <div class="panel">
           <h3 style="margin:0 0 10px;font-size:0.95rem;">Lab2350 实证：原生 DRC 归零轨迹（V3 → V4.3.9）</h3>
@@ -404,8 +423,8 @@
     <section id="view-settings" class="view">
       <div class="grid-2" style="margin-bottom:14px;">
             <div class="panel" id="routerPanel" style="margin-bottom:14px;">
-            <div class="panel-head"><h3>模型路由 · 按专家分配模型</h3><span class="hint">每个专家可各用各的 API 与模型</span></div>
-            <div id="routerBody"></div>
+            <div class="panel-head"><h3>模型路由 · 按专家分配模型</h3><span class="hint">默认仅本地规则。勾选专家后才发送需求、参数及阶段数据。审阅意见不改写电路。</span></div>
+            <div id="routerBody"></div><button class="btn sm" id="clearKey">清除本地保存的密钥</button>
           </div>
       <div class="panel">
           <h3 style="margin:0 0 10px;font-size:0.98rem;">1. 任意硬件工程目录接入</h3>
@@ -422,7 +441,7 @@
             <div id="edaDoctorBox" style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px;">等待检测…</div>
             <div style="display:flex;gap:8px;">
               <button class="btn sm" id="edaRefreshBtn" type="button">重新探测</button>
-              <button class="btn danger sm" id="edaCloseCliBtn" type="button">销毁全部 CLI 会话</button>
+
             </div>
           </div>
         </div>
@@ -444,11 +463,11 @@
             </div>
             <div class="form-row">
               <label for="aiKey">API Key（本地安全保存，绝不提交 Git）</label>
-              <input class="input mono" id="aiKey" type="password" placeholder="sk-... / 或使用环境变量" />
+              <input class="input mono" id="aiKey" autocomplete="off" type="password" placeholder="sk-... / 或使用环境变量" />
             </div>
           </div>
           <label style="display:flex;align-items:center;gap:6px;font-size:0.76rem;color:var(--text-secondary);margin-bottom:10px;cursor:pointer;">
-            <input type="checkbox" id="persistKeyToggle" /> 保存 Key 到本机 <code>~/.pcb-copilot/config.json</code>（权限 0600）
+            <input type="checkbox" id="persistKeyToggle" /> 明文保存到应用数据目录 <code>config.json</code>（权限 0600）
           </label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button class="btn primary sm" id="saveAiBtn" type="button">保存配置</button>
@@ -462,7 +481,7 @@
   </main>
 
   <footer>
-    <span>PCB Copilot v2.0 · 可运行 AI 硬件工作台 · 零外部依赖（Python stdlib + Canvas 2D/3D）</span>
+    <span>PCB Copilot v3.4.4 · 可运行 AI 硬件工作台 · 零外部依赖（Python stdlib + Canvas 2D/3D）</span>
     <span>
       <a href="https://github.com/Yvonne-OH/pcb-copilot" target="_blank" rel="noreferrer">GitHub: pcb-copilot</a> ·
       <a href="https://github.com/Yvonne-OH/Lab2350" target="_blank" rel="noreferrer">联动工程: Lab2350</a>
@@ -480,6 +499,7 @@
 
   <script src="data.js"></script>
   <script src="bom.js"></script>
+  <script src="studio.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

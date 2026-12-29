@@ -1,15 +1,38 @@
 {
   "board": "Demo_Sensor",
-  "named_net_count": 14,
+  "named_net_count": 33,
   "opens": {},
   "shorts": {},
   "missing_pads": [],
-  "bottom_test_pads": [
-    { "ref": "TP1", "expected": "3V3", "passed": true },
-    { "ref": "TP2", "expected": "GND", "passed": true }
+  "top_test_pads": [
+    {
+      "ref": "J6.2",
+      "expected": "GND",
+      "passed": true
+    },
+    {
+      "ref": "J6.3",
+      "expected": "3V3",
+      "passed": true
+    }
   ],
   "inter_island_spacing": {
-    "GTL": { "min_spacing_mm": 0.204, "below_0p12": 0, "islands": 18 },
-    "GBL": { "min_spacing_mm": 0.254, "below_0p12": 0, "islands": 8 }
-  }
+    "GTL": {
+      "min_spacing_mm": 0.1639,
+      "below_0p12": 0,
+      "islands": 910
+    },
+    "GBL": {
+      "min_spacing_mm": 0.1776,
+      "below_0p12": 0,
+      "islands": 313
+    }
+  },
+  "geometry": {
+    "pads": 237,
+    "segments": 744,
+    "vias": 121
+  },
+  "min_gap_mm": 0.1639,
+  "threshold_mm": 0.16
 }

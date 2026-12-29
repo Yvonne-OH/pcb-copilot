@@ -1,0 +1,13 @@
+{
+  "checked_nets": 33,
+  "checked_parts": 53,
+  "errors": [],
+  "warnings": [],
+  "pass": true,
+  "gates": {
+    "no_dangling_error": true,
+    "pullups_present": true,
+    "usb_pair_complete": true,
+    "unique_designators": true
+  }
+}

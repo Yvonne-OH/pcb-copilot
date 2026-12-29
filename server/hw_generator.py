@@ -26,6 +26,8 @@ import pathlib
 from typing import Any
 
 from .hw_catalog import build_design
+from . import studio
+import re
 
 POWER_NETS = {"VIN", "VIN_F", "VIN_P", "5V", "3V3", "1V8", "5V_ISO", "GND_ISO", "VREF_3V3", "3V3_A"}
 PLANE_NETS = {"GND"}
@@ -89,6 +91,9 @@ def _place_parts(design: dict[str, Any]) -> dict[str, dict[str, float]]:
     条带宽度 = 器件最小需求 + 按占面积分配的余量，且精确铺满可用板长（不越界）；
     器件尺寸/中心全部对齐 1mm 网格，引脚因此天然落在网格点上。
     """
+    if design.get("mode")=="pin-review":
+        from . import sensor_layout
+        return sensor_layout.place(design)
     board = design["board"]
     L = float(board["length_mm"])
     W = float(board["width_mm"])
@@ -114,9 +119,10 @@ def _place_parts(design: dict[str, Any]) -> dict[str, dict[str, float]]:
     mins = {b: max(sizes[q["ref"]][0] for q in items) + 2.0 for b, items in by_block.items()}
     usable = L - 2 * margin
     if sum(mins.values()) > usable:
+        old_length=L
         L = math.ceil((sum(mins.values()) + 2 * margin) / 2.0) * 2.0
         board["length_mm"] = L
-        board["auto_grown_mm"] = float(board.get("auto_grown_mm", 0.0)) + (L - float(board.get("length_mm", L)))
+        board["auto_grown_mm"] = float(board.get("auto_grown_mm", 0.0)) + (L-old_length)
         usable = L - 2 * margin
     rest = max(0.0, usable - sum(mins.values()))
     band_w = {b: mins[b] + rest * (areas[b] / total) for b in by_block}
@@ -179,12 +185,39 @@ def _pin_positions(part: dict[str, Any], pl: dict[str, float]) -> dict[str, tupl
 GRID_MM = 1.0
 
 
+def _merge_tracks(tracks):
+    """A* branches can revisit copper. Preserve each net/layer/width union once."""
+    intervals = {}
+    for s in tracks:
+        vertical = s["x1"] == s["x2"]
+        axis, fixed = ("y","x") if vertical else ("x","y")
+        if s[fixed+"1"] != s[fixed+"2"]:
+            raise ValueError("expected orthogonal track")
+        key = (s["layer"],s["net"],s["w"],axis,fixed,s[fixed+"1"])
+        intervals.setdefault(key,[]).append(sorted([s[axis+"1"],s[axis+"2"]]))
+    merged = []
+    for (layer,net,width,axis,fixed,value), ranges in intervals.items():
+        spans = []
+        for lo,hi in sorted(ranges):
+            if spans and lo<=spans[-1][1]:
+                spans[-1][1]=max(spans[-1][1],hi)
+            elif lo<hi:
+                spans.append([lo,hi])
+        for lo,hi in spans:
+            merged.append({"layer":layer,"net":net,"w":width,axis+"1":lo,axis+"2":hi,
+                           fixed+"1":value,fixed+"2":value})
+    return merged
+
+
 def _route(design: dict[str, Any], placements: dict[str, dict[str, float]]) -> dict[str, Any]:
     """双层网格 A* 布线器：器件体禁行、焊盘占格、允许打孔换层，几何上保证异网间距。
 
     所有几何量均落在 1mm 网格上，因此异网最小间距由栅距决定（实测 ≥0.3mm），
     可被 cam_audit 用真实几何逐对复核，而不是"声明式通过"。
     """
+    if design.get("mode")=="pin-review":
+        from . import sensor_layout
+        return sensor_layout.route(design, placements)
     import heapq
 
     board = design["board"]
@@ -206,13 +239,15 @@ def _route(design: dict[str, Any], placements: dict[str, dict[str, float]]) -> d
     for part in design["parts"]:
         pl = placements[part["ref"]]
         pp = _pin_positions(part, pl)
-        for pin in part["pins"]:
+        for index,pin in enumerate(part["pins"],1):
             xy = pp[pin["name"]]
             pin_xy[(part["ref"], pin["name"])] = xy
-            pads.append({"ref": part["ref"], "pin": pin["name"], "net": pin["net"],
+            pads.append({"ref": part["ref"], "pin": pin["name"], "number":pin.get("number",str(index)), "net": pin["net"],
                          "x": xy[0], "y": xy[1], "dia": 0.85, "layer": 1})
     tps = []
     for ref, net, x, y in (("TP1", "3V3", 3.0, 1.0), ("TP2", "GND", 5.0, 1.0)):
+        if net not in design["nets"]:
+            continue
         pads.append({"ref": ref, "pin": "1", "net": net, "x": x, "y": y, "dia": 1.0, "layer": 1})
         tps.append({"ref": ref, "net": net, "x": x, "y": y})
 
@@ -246,7 +281,7 @@ def _route(design: dict[str, Any], placements: dict[str, dict[str, float]]) -> d
         out = []
         for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             ni, nj = i + di, j + dj
-            if 0 <= ni < nx and 0 <= nj < ny:
+            if 1 <= ni < nx-1 and 1 <= nj < ny-1:
                 out.append((ni, nj))
         return out
 
@@ -394,6 +429,7 @@ def _route(design: dict[str, Any], placements: dict[str, dict[str, float]]) -> d
         sorted(all_nets, key=lambda n: (len(design["nets"][n]), n)),   # 短网优先
         sorted(all_nets, key=lambda n: (-len(design["nets"][n]), n)),  # 长网优先
         all_nets,                                                       # 字典序
+        list(reversed(all_nets)),  # 让靠后的网络也有机会优先逃线
     ]
     best: tuple[list, list, list, list] | None = None
     for order in orders:
@@ -410,6 +446,8 @@ def _route(design: dict[str, Any], placements: dict[str, dict[str, float]]) -> d
         if len(u) < len(best[3]):
             best = (t, b, v, u)
     top, bottom, vias, unrouted = best
+    top,bottom = _merge_tracks(top), _merge_tracks(bottom)
+    vias=list({(v["net"],v["x"],v["y"]):v for v in vias}.values())
 
     return {"pads": pads, "top": top, "bottom": bottom, "vias": vias, "test_points": tps,
             "unrouted": unrouted,
@@ -428,6 +466,11 @@ def cam_audit(design: dict[str, Any], routed: dict[str, Any], board_name: str) -
         out = []
         for p in pads:
             if p["layer"] == layer:
+                if "width" in p:
+                    out.append(dict(net=p["net"] or (p["ref"],p["pin"]),kind="rect",r=0,
+                                    seg=(p["x"]-p["width"]/2,p["y"]-p["height"]/2,
+                                         p["x"]+p["width"]/2,p["y"]+p["height"]/2)))
+                    continue
                 out.append({"net": p["net"], "kind": "pad", "x": p["x"], "y": p["y"], "r": p["dia"] / 2.0,
                             "seg": (p["x"], p["y"], p["x"], p["y"]), "w": p["dia"]})
         for s in segs:
@@ -452,7 +495,12 @@ def cam_audit(design: dict[str, Any], routed: dict[str, Any], board_name: str) -
                 b = objs[j]
                 if a["net"] == b["net"]:
                     continue
-                d = _seg_dist(*a["seg"], *b["seg"]) - a["r"] - b["r"]
+                # Exact distance for axis-aligned rectangles, round caps and orthogonal tracks.
+                ax,ay,bx,by=a["seg"]
+                cx,cy,dx,dy=b["seg"]
+                gx=max(0,min(ax,bx)-max(cx,dx),min(cx,dx)-max(ax,bx))
+                gy=max(0,min(ay,by)-max(cy,dy),min(cy,dy)-max(ay,by))
+                d = math.hypot(gx,gy) - a["r"] - b["r"]
                 if d < min_gap:
                     min_gap = d
                 if d < 0:
@@ -466,10 +514,12 @@ def cam_audit(design: dict[str, Any], routed: dict[str, Any], board_name: str) -
         spacing[tag] = {"min_spacing_mm": round(min_gap, 4), "below_0p12": below, "islands": len(objs)}
         min_gap = min_gap
 
-    # 开路检测：同网络几何连通性（距离 <= 线宽/2 之和 + 0.05mm 容差）
+    # 开路检测：同网络几何连通性（距离 <= 线宽/2 之和 + 数值舍入容差）
     opens: dict[str, Any] = {}
     by_net: dict[str, list[dict[str, Any]]] = {}
     for p in pads:
+        if not p["net"]:
+            continue  # NC pads still participate in copper clearance above.
         by_net.setdefault(p["net"], []).append({"x": p["x"], "y": p["y"], "r": p["dia"] / 2.0, "layer": p["layer"], "kind": "pad"})
     for s in segs:
         by_net.setdefault(s["net"], []).append({"x": s["x1"], "y": s["y1"], "r": s["w"] / 2.0, "layer": s["layer"], "kind": "seg",
@@ -499,7 +549,7 @@ def cam_audit(design: dict[str, Any], routed: dict[str, Any], board_name: str) -
                 if a["layer"] and b["layer"] and a["layer"] != b["layer"] and a["kind"] != "via" and b["kind"] != "via":
                     continue
                 bx1, by1, bx2, by2 = b["x"], b["y"], b.get("x2", b["x"]), b.get("y2", b["y"])
-                if _seg_dist(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) <= a["r"] + b["r"] + 0.05:
+                if _seg_dist(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) <= a["r"] + b["r"] + 1e-8:
                     union(i, j)
         comps = len({find(i) for i in range(n)})
         if comps > 1:
@@ -507,7 +557,7 @@ def cam_audit(design: dict[str, Any], routed: dict[str, Any], board_name: str) -
 
     test_pads = []
     for tp in routed["test_points"]:
-        net_exists = tp["net"] in by_net
+        net_exists = tp["net"] not in opens and any(p["net"]==tp["net"] and p["ref"]!=tp["ref"] for p in pads)
         test_pads.append({"ref": tp["ref"], "expected": tp["net"], "passed": bool(net_exists)})
 
     return {
@@ -515,12 +565,13 @@ def cam_audit(design: dict[str, Any], routed: dict[str, Any], board_name: str) -
         "named_net_count": len(by_net),
         "opens": opens,
         "shorts": shorts,
-        "missing_pads": [],
-        "bottom_test_pads": test_pads,
+        "missing_pads": sorted({(p["ref"],k["name"],k["net"]) for p in design["parts"] for k in p["pins"]}
+                               - {(p["ref"],p["pin"],p["net"]) for p in pads}),
+        "top_test_pads": test_pads,
         "inter_island_spacing": spacing,
         "geometry": {"pads": len(pads), "segments": len(segs), "vias": len(vias)},
         "min_gap_mm": round(min_gap_all, 4),
-        "threshold_mm": 0.12,
+        "threshold_mm": 0.16 if design.get("mode")=="pin-review" else 0.12,
     }
 
 
@@ -590,7 +641,7 @@ def erc_check(design: dict[str, Any]) -> dict[str, Any]:
 # Gerber 输出
 # ---------------------------------------------------------------------------
 def _gerber_header(comment: str, apertures: list[tuple[int, str]]) -> list[str]:
-    lines = [f"G04 Layer: {comment}*", "%FSLAX45Y45*%", "%MOMM*%"]
+    lines = [f"G04 Layer: {comment}*", "G04 HOLD - REVIEW ONLY - NOT FOR FABRICATION*", "%FSLAX45Y45*%", "%MOMM*%"]
     for dcode, spec in apertures:
         lines.append(f"%ADD{dcode}{spec}*%")
     lines.append("G01*")
@@ -607,7 +658,7 @@ def write_gerbers(out_dir: pathlib.Path, design: dict[str, Any], routed: dict[st
     # 板框 GKO
     lines = _gerber_header("BoardOutlineLayer", [(10, "C,0.20")])
     lines += [
-        f"G54D10*",
+        "G54D10*",
         f"G01X{_coord(r)}Y0D02*",
         f"G01X{_coord(L - r)}Y0D01*",
         f"G03X{_coord(L)}Y{_coord(r)}I0J{_coord(r)}D01*",
@@ -623,13 +674,16 @@ def write_gerbers(out_dir: pathlib.Path, design: dict[str, Any], routed: dict[st
 
     # 顶/底层铜
     for fname, layer, comment in (("Gerber_TopLayer.GTL", 1, "TopLayer"), ("Gerber_BottomLayer.GBL", 2, "BottomLayer")):
-        aps = [(10, "C,0.25"), (11, "C,0.35"), (12, "C,0.60"), (13, "C,0.85"), (14, "C,1.20"), (15, "C,0.60")]
-        lines = _gerber_header(comment, aps)
-        dcode_by_w = {0.25: 10, 0.35: 11, 0.60: 12, 0.85: 13, 1.20: 14}
+        sizes = {s["w"] for s in routed["top"]+routed["bottom"]}
+        sizes.update(p["dia"] for p in routed["pads"]+routed["vias"])
+        dcode_by_w = {width:code for code,width in enumerate(sorted(sizes),10)}
+        rects={shape:i for i,shape in enumerate(sorted({(p["width"],p["height"]) for p in routed["pads"] if "width" in p}),10+len(sizes))}
+        lines = _gerber_header(comment,[(code,f"C,{width:.6f}") for width,code in dcode_by_w.items()]+
+                               [(code,f"R,{w:.6f}X{h:.6f}") for (w,h),code in rects.items()])
         for s in routed["top"] + routed["bottom"]:
             if s["layer"] != layer:
                 continue
-            d = dcode_by_w.get(round(s["w"], 2), 12)
+            d = dcode_by_w[s["w"]]
             lines.append(f"G54D{d}*")
             lines.append(f"G01X{_coord(s['x1'])}Y{_coord(s['y1'])}D02*")
             lines.append(f"G01X{_coord(s['x2'])}Y{_coord(s['y2'])}D01*")
@@ -637,21 +691,26 @@ def write_gerbers(out_dir: pathlib.Path, design: dict[str, Any], routed: dict[st
         for p in routed["pads"]:
             if p["layer"] != layer:
                 continue
-            d = 14 if p["dia"] > 1.0 else 13
+            d = rects[p["width"],p["height"]] if "width" in p else dcode_by_w[p["dia"]]
             lines.append(f"G54D{d}*")
             lines.append(f"G01X{_coord(p['x'])}Y{_coord(p['y'])}D03*")
-        if layer == 2:
-            for v in routed["vias"]:
-                lines.append("G54D15*")
-                lines.append(f"G01X{_coord(v['x'])}Y{_coord(v['y'])}D03*")
+        for v in routed["vias"]:
+            lines.append(f"G54D{dcode_by_w[v['dia']]}*")
+            lines.append(f"G01X{_coord(v['x'])}Y{_coord(v['y'])}D03*")
         lines.append("M02*")
         (gdir / fname).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    drills={v["drill"] for v in routed["vias"]}
+    if len(drills)>1:
+        raise ValueError("Mixed drill tools not supported")
+    drill=["M48","METRIC,TZ",f"T01C{next(iter(drills),.3):.3f}","%","G90","T01"]
+    drill.extend(f"X{v['x']:.3f}Y{v['y']:.3f}" for v in routed["vias"])
+    (gdir/"Vias.drl").write_text("\n".join(drill+["M30",""]))
     # 丝印 GTO：器件外框 + 位号短划线
     lines = _gerber_header("TopSilkscreenLayer", [(10, "C,0.15")])
     lines.append("G54D10*")
     placements = design.get("_placements") or {}
-    for ref, pl in placements.items():
+    for _ref, pl in placements.items():
         x1, y1 = pl["x"] - pl["w"] / 2, pl["y"] - pl["d"] / 2
         x2, y2 = pl["x"] + pl["w"] / 2, pl["y"] + pl["d"] / 2
         for (ax, ay, bx, by) in ((x1, y1, x2, y1), (x2, y1, x2, y2), (x2, y2, x1, y2), (x1, y2, x1, y1)):
@@ -673,6 +732,15 @@ def write_gerbers(out_dir: pathlib.Path, design: dict[str, Any], routed: dict[st
 # ---------------------------------------------------------------------------
 def _uuid32(seed: str) -> str:
     return hashlib.md5(seed.encode("utf-8")).hexdigest()[:16]
+
+
+def _footprint_title(ref,part):
+    return "HOLD_"+ref+"_"+part.get("footprint","TP")
+
+
+def _local_binding(title,uid):
+    # Local document identity, never a vendor UUID inferred from a search hit.
+    return json.dumps(dict(name=title,uuid=uid,source=""),ensure_ascii=False,separators=(",",":"))
 
 
 def _doc_head(doc_type: str, seed: str, title: str) -> dict[str, Any]:
@@ -727,14 +795,19 @@ def write_schematic(out_dir: pathlib.Path, design: dict[str, Any]) -> pathlib.Pa
         }
 
     # ---- 器件库：DEVICE + SYMBOL ----
+    def symbol_id(part):
+        # Native PCB netlists use DEVICE defaults. Each instance has its own footprint and designator.
+        signature = [part["ref"], part["value"], part["footprint"], part["lcsc"], [p["name"] for p in part["pins"]]]
+        return "S" + _uuid32(json.dumps(signature, ensure_ascii=False))
+
     symbols: dict[str, dict[str, Any]] = {}
     for part in parts:
-        sid = part["value"].replace(" ", "_").replace("/", "_")
+        sid = symbol_id(part)
         if sid in symbols:
             continue
         n_pins = max(1, len(part["pins"]))
-        half_w = 14.0
-        half_h = max(8.0, 2.0 + 2.2 * ((n_pins + 1) // 2))
+        half_w = 50.0
+        half_h = max(20.0, 10.0 * ((n_pins + 1) // 2))
         symbols[sid] = {"part": part, "half_w": half_w, "half_h": half_h}
 
         rec({"type": "DOCHEAD"}, _doc_head("DEVICE", f"dev-{sid}", part["value"]))
@@ -743,12 +816,18 @@ def write_schematic(out_dir: pathlib.Path, design: dict[str, Any]) -> pathlib.Pa
             "attributes": {
                 "LCSC Part Name": part["value"],
                 "Supplier Part": part["lcsc"] or "待选型",
+                "历史编号（隔离禁购）": part.get("historical_code",""),
                 "Supplier": "LCSC",
-                "Manufacturer": "候选（投板前复核）",
-                "Manufacturer Part": part["value"],
-                "Supplier Footprint": part["footprint"],
-                "JLCPCB Part Class": "Extended Part",
-                "Designator": part["ref_hint"] + "?",
+                "Manufacturer": part.get("maker","未核实"),
+                "Manufacturer Part": part.get("mpn",part["value"]),
+                "Supplier Footprint": part.get("supplier_footprint",part["footprint"]),
+                "JLCPCB Part Class": part.get("part_class","未核实"),
+                "Designator": part["ref"],
+                "SymbolName": _local_binding(part["value"],_uuid32(f"sym-{sid}")),
+                "FootprintName": _local_binding(_footprint_title(part["ref"],part),_uuid32("fp-"+part["ref"])),
+                "Symbol": _uuid32(f"sym-{sid}"),
+                "Footprint": _uuid32("fp-"+part["ref"]),
+                "Add into BOM": "yes", "Convert to PCB": "yes", "Name": "={Value}",
                 "Value": part["value"],
                 "Type": part["kind"],
                 "Description": part["note"] or part["kind"],
@@ -776,39 +855,44 @@ def write_schematic(out_dir: pathlib.Path, design: dict[str, Any]) -> pathlib.Pa
             side = -1 if i < n_left else 1
             row = i if i < n_left else i - n_left
             px = side * (half_w + 10.0)
-            py = half_h - 3.0 - row * 2.2 * (1.0 if n_left <= 6 else 0.6)
-            eid = f"{pid}-p{i}"
+            py = half_h - 10.0 - row * 20.0
+            eid = _uuid32(f"{pid}-p{i}")
             rec({"type": "PIN", "id": eid}, {
-                "partId": pid, "groupId": "", "locked": False, "zIndex": 5 + i * 3, "display": True,
+                "partId": pid, "groupId": "", "locked": False, "zIndex": 5 + i * 4, "display": True,
                 "x": px, "y": py, "length": 10, "rotation": 0 if side < 0 else 180,
                 "color": None, "pinShape": "NONE", "yAxisDirection": "up",
             })
-            rec({"type": "ATTR", "id": f"{eid}-n"}, attr_body(pid, eid, "Pin Name", pin["name"], 6 + i * 3))
-            rec({"type": "ATTR", "id": f"{eid}-num"}, attr_body(pid, eid, "Pin Number", str(i + 1), 7 + i * 3))
+            name=attr_body(pid,eid,"Pin Name",pin["name"],6+i*4,px-side*13,py)
+            name.update(fontSize=4,valueVisible=True,keyVisible=False,align="LEFT_MIDDLE" if side<0 else "RIGHT_MIDDLE")
+            rec({"type":"ATTR","id":eid+"-n"},name)
+            number=attr_body(pid,eid,"Pin Number",pin.get("number",str(i+1)),7+i*4,px-side*7,py+1)
+            number.update(fontSize=4,valueVisible=True,keyVisible=False,align="CENTER_BOTTOM")
+            rec({"type":"ATTR","id":eid+"-num"},number)
+            rec({"type": "ATTR", "id": f"{eid}-type"}, attr_body(pid, eid, "Pin Type", "Undefined", 8 + i * 4))
         rec({"type": "ELE_PLACEHOLDER", "id": f"{pid}-ph"}, {"dataType": "PIN", "max": max(2, len(part["pins"]))})
 
     # ---- 原理图页 SCH_PAGE ----
-    rec({"type": "DOCHEAD"}, _doc_head("SCH_PAGE", f"sch-{board['name']}", board["name"]))
+    rec({"type": "DOCHEAD"}, _doc_head("SCH_PAGE", f"page-{board['name']}", board["name"]))
     rec({"type": "META", "id": "META"}, {
-        "title": f"{board['name']} · {design['category']['name']}",
+        "title": "P1",
         "schematic": _uuid32(f"sch-{board['name']}"), "source": "", "zIndex": 1,
     })
     rec({"type": "CANVAS", "id": "CANVAS"}, {"originX": 0, "originY": 0, "yAxisDirection": "up"})
 
     # 实例布局：按功能块分列、网格摆放
     cols = 4
-    cell_w, cell_h = 46.0, 34.0
+    cell_w, cell_h = 280.0, max(x["half_h"] for x in symbols.values()) * 2 + 50
     inst_pos: dict[str, tuple[float, float]] = {}
     for idx, part in enumerate(parts):
         cx = (idx % cols) * cell_w - (cols * cell_w) / 2.0 + 10.0
         cy = -((idx // cols) * cell_h) + 20.0
         inst_pos[part["ref"]] = (round(cx, 2), round(cy, 2))
-        sid = part["value"].replace(" ", "_").replace("/", "_")
+        sid = symbol_id(part)
         comp_id = _uuid32(f"cmp-{part['ref']}")
         rec({"type": "COMPONENT", "id": comp_id}, {
             "partId": f"{sid}.1", "x": round(cx, 2), "y": round(cy, 2), "rotation": 0, "isMirror": False,
             "attrs": {
-                "Footprints": "[]", "Devices": "[]", "DeviceName": part["footprint"],
+                "Footprints": "[]", "Devices": "[]", "DeviceName": part["value"],
                 "FootprintName": part["footprint"], "pinClass": {}, "differentialPairClass": {}, "Symbols": "[]",
                 "Designator": part["ref"], "Value": part["value"], "Block": part["block"],
             },
@@ -816,16 +900,23 @@ def write_schematic(out_dir: pathlib.Path, design: dict[str, Any]) -> pathlib.Pa
         })
         z += 1
         # 伴随属性（lceda-pro 要求每个 COMPONENT 至少一条 parentId 指向它的 ATTR）
-        for key, value in (("Add into BOM", "yes"), ("Convert to PCB", "yes"),
-                           ("Device", _uuid32(f"dev-{sid}")), ("Footprint", part["footprint"]),
+        for key, value in (("Unique ID",comp_id), ("Add into BOM", "yes"), ("Convert to PCB", "yes"),
+                           ("Device", _uuid32(f"dev-{sid}")), ("Symbol", _uuid32(f"sym-{sid}")), ("Footprint", part["footprint"]),
+                           ("PCB Layer","Default"), ("Name","={Value}"), ("Supplier","LCSC"),
+                           ("Supplier Part",part["lcsc"] or "待选型"), ("Supplier Footprint",part.get("supplier_footprint",part["footprint"])), ("JLCPCB Part Class",part.get("part_class","未核实")),
+                           ("Manufacturer Part",part.get("mpn",part["value"])), ("Manufacturer",part.get("maker","未核实")), ("Description","概念器件，候选料号待核对"),
                            ("Designator", part["ref"]), ("Value", part["value"])):
-            rec({"type": "ATTR", "id": f"{comp_id}-{key}"}, attr_body("", comp_id, key, value, z))
+            label = attr_body("", comp_id, key, value, z)
+            if key in {"Designator","Value"}:
+                label.update(x=cx-half_w,y=cy+half_h+(18 if key=="Designator" else 7),
+                             align="LEFT_BOTTOM",rotation=0,fontSize=8,valueVisible=True,keyVisible=False)
+            rec({"type": "ATTR", "id": f"{comp_id}-{key}"}, label)
             z += 1
 
-    # 网络连线：同网络引脚连成 L 型折线（WIRE 为线组，LINE 为线段）
+    # 网络连线：各引脚引出短线并使用同名网络标签（WIRE 为线组，LINE 为线段）
     pin_page: dict[str, list[tuple[float, float]]] = {}
     for part in parts:
-        sid = part["value"].replace(" ", "_").replace("/", "_")
+        sid = symbol_id(part)
         half_w = symbols[sid]["half_w"]
         half_h = symbols[sid]["half_h"]
         cx, cy = inst_pos[part["ref"]]
@@ -833,32 +924,35 @@ def write_schematic(out_dir: pathlib.Path, design: dict[str, Any]) -> pathlib.Pa
         for i, pin in enumerate(part["pins"]):
             side = -1 if i < n_left else 1
             row = i if i < n_left else i - n_left
-            py = half_h - 3.0 - row * 2.2 * (1.0 if n_left <= 6 else 0.6)
+            py = half_h - 10.0 - row * 20.0
             px = side * (half_w + 10.0)
+            if not pin["net"]:
+                parent=_uuid32("cmp-"+part["ref"])+"-"+_uuid32(f"{sid}.1-p{i}")
+                rec({"type":"ATTR","id":_uuid32("nc-"+parent)},
+                    dict(attr_body("",parent,"NO_CONNECT","yes",z),x=cx+px,y=-(cy+py),yAxisDirection="up"))
+                z+=1
+                continue
             pin_page.setdefault(pin["net"], []).append((round(cx + px, 2), round(cy + py, 2)))
 
-    for net, pts in sorted(pin_page.items()):
-        pts = sorted(set(pts))
-        wid = _uuid32(f"wire-{net}")
-        rec({"type": "WIRE", "id": wid}, {"groupId": "", "locked": False, "zIndex": z, "net": net})
-        z += 1
-        rec({"type": "ATTR", "id": f"{wid}-net"}, attr_body("", wid, "Net", net, z))
-        z += 1
-        for i in range(len(pts) - 1):
-            x1, y1 = pts[i]
-            x2, y2 = pts[i + 1]
-            for (sx, sy, ex, ey) in ((x1, y1, x1, y2), (x1, y2, x2, y2)):
-                rec({"type": "LINE", "id": _uuid32(f"line-{net}-{i}-{sx}-{sy}-{ex}-{ey}")}, {
-                    "lineGroup": wid, "startX": sx, "startY": sy, "endX": ex, "endY": ey,
-                    "strokeColor": None, "strokeStyle": None, "fillColor": None, "strokeWidth": None,
-                    "fillStyle": None, "yAxisDirection": "up",
-                })
+    # Independent short wires, with visible NET attributes at each pin.
+    for net, points in sorted(pin_page.items()):
+        for i, (x,y) in enumerate(points):
+            cx = min((v[0] for v in inst_pos.values()), key=lambda k: abs(x-k))
+            end = x + (30 if x > cx else -30)
+            wid = _uuid32(f"wire-{net}-{i}")
+            rec({"type":"WIRE","id":wid}, {"groupId":"","locked":False,"zIndex":z})
+            label = attr_body("",wid,"NET",net,z+1,end,y)
+            label.update(keyVisible=False,align="LEFT_BOTTOM" if end>x else "RIGHT_BOTTOM",fontSize=7)
+            rec({"type":"ATTR","id":wid+"n"},label)
+            rec({"type":"LINE","id":wid+"l"},dict(lineGroup=wid,startX=x,startY=y,endX=end,endY=y,
+                strokeColor=None,strokeStyle=None,fillColor=None,strokeWidth=None,fillStyle=None,yAxisDirection="up"))
+            z += 2
 
     # 文字标注（TEXT 必须显式 strikeout:false，否则 lceda-pro format validate 报错）
     texts = [
-        (-180.0, 34.0, f"{board['name']} · {design['category']['name']} · Rev A"),
-        (-180.0, 30.0, f"共 {len(design['nets'])} 个网络 / {len(parts)} 个器件 / {board['layers']} 层板"),
-        (-180.0, -float((len(parts) // cols + 1) * 34) - 2.0, "由 PCB Copilot 一键开发生成 · 待人工复核后投板"),
+        (-430.0, cell_h+32, f"{board['name']} · {design['category']['name']} · {design['mode']} HOLD"),
+        (-430.0, cell_h+14, f"共 {len(design['nets'])} 个网络 / {len(parts)} 个器件 / {board['layers']} 层板"),
+        (-180.0, -float((len(parts) // cols + 1) * cell_h) - 2.0, "由 PCB Copilot 一键开发生成 · 待人工复核后投板"),
     ]
     for i, (tx, ty, val) in enumerate(texts):
         rec({"type": "TEXT", "id": f"t{i}"}, {
@@ -888,29 +982,139 @@ def write_pcb(out_dir: pathlib.Path, design: dict[str, Any], routed: dict[str, A
         ticket += 1
         lines.append(_ndjson(head, body))
 
-    rec({"type": "DOCHEAD"}, {"docType": "PCB", "uuid": f"{board['name']}-pcb", "editVersion": "4.1.140"})
-    rec({"type": "OUTLINE", "id": "outline"},
-        {"shape": "round-rect", "length_mm": board["length_mm"], "width_mm": board["width_mm"], "corner_radius_mm": 2.0})
-    for idx, part in enumerate(design["parts"]):
-        rec({"type": "COMPONENT", "id": f"c{idx}"},
-            {"designator": part["ref"], "layerId": 1, "net": "", "footprint": part["footprint"],
-             "x": routed["pin_xy"].get(f"{part['ref']}.{part['pins'][0]['name']}", [0, 0])[0] if part["pins"] else 0,
-             "y": routed["pin_xy"].get(f"{part['ref']}.{part['pins'][0]['name']}", [0, 0])[1] if part["pins"] else 0,
-             "block": part["block"]})
-    for idx, pad in enumerate(routed["pads"]):
-        rec({"type": "PAD", "id": f"pd{idx}"},
-            {"designator": pad["ref"], "pin": pad["pin"], "net": pad["net"], "x": pad["x"], "y": pad["y"],
-             "layerId": pad["layer"], "diameter_mm": pad["dia"]})
-    for idx, s in enumerate(routed["top"] + routed["bottom"]):
-        rec({"type": "LINE", "id": f"l{idx}"},
-            {"net": s["net"], "layerId": s["layer"], "width_mm": s["w"],
-             "x1": s["x1"], "y1": s["y1"], "x2": s["x2"], "y2": s["y2"]})
-    for idx, v in enumerate(routed["vias"]):
-        rec({"type": "VIA", "id": f"v{idx}"},
-            {"net": v["net"], "x": v["x"], "y": v["y"], "layerId": 12, "drill_mm": v["drill"], "diameter_mm": v["dia"]})
+    mm = lambda v: round(float(v) / .0254, 6)
+    def record(kind, ident, **data):
+        if isinstance(ident, list):
+            ident = json.dumps(ident, separators=(",", ":"), ensure_ascii=False)
+        rec({"type": kind, "id": ident}, data)
 
+    def document(kind, seed, title, **data):
+        rec({"type": "DOCHEAD"}, _doc_head(kind, seed, title))
+        record("META", "META", title=title, source="", **data)
+        record("CANVAS", "CANVAS", originX=0, originY=0, unit="mm", gridXSize=5, gridYSize=5,
+               snapXSize=1, snapYSize=1, gridType="NONE", multiGridType="NONE", highlightValue=.5,
+               layerBrightness="NORMAL")
+        for idx, typ, color in [(1,"TOP","#ff3744"),(2,"BOTTOM","#387cff"),(3,"TOP_SILK","#ffffaa"),
+                                (11,"BOARD_OUTLINE","#ee66aa"),(12,"MULTI","#bb9966")]:
+            record("LAYER", ["LAYER",idx], layerId=idx, layerType=typ, layerName=typ, use=True, show=True,
+                   locked=False, activeColor=color, inactiveColor=color, activateTransparency=1, inactiveTransparency=.5)
+
+    devices = {}
+    kind = None
+    sch = out_dir/"sch/Schematic1/P1.esch2"
+    if sch.exists():
+        for raw in sch.read_text().splitlines():
+            head, body = map(json.loads,raw.rstrip("|").split("||",1))
+            if head["type"]=="DOCHEAD":
+                kind=body["docType"]
+            if kind=="DEVICE":
+                rec(head,body)
+            if kind=="SCH_PAGE" and head["type"]=="ATTR" and body["key"]=="Device":
+                devices[body["parentId"]]=body["value"]
+    groups = {}
+    for pad in routed["pads"]:
+        groups.setdefault(pad["ref"], []).append(pad)
+    parts = {p["ref"]: p for p in design["parts"]}
+    base = dict(groupId=0, locked=False, zIndex=-1)
+    # Board-only test pads have no supplier, assembly cost or schematic device.
+    for ref in sorted(groups.keys() - parts.keys()):
+        if not ref.startswith("TP"):
+            raise ValueError(f"Missing schematic part: {ref}")
+        seed = "test-pad-"+ref
+        devices[_uuid32("cmp-"+ref)] = _uuid32(seed)
+        rec({"type":"DOCHEAD"}, _doc_head("DEVICE",seed,ref))
+        record("META","META",title=ref,tags=[],source="",images=[],
+               attributes={"Designator":ref,"Value":"TP","Add into BOM":"no","Footprint":_uuid32("fp-"+ref)})
+    footprint_start = len(lines)
+    for ref,pads in groups.items():
+        part = parts.get(ref, {})
+        center = design["_placements"].get(ref, pads[0])
+        fp_title=_footprint_title(ref,part)
+        document("FOOTPRINT", "fp-"+ref, fp_title, tags=[], description="概念焊盘，需替换实物封装", docType=4)
+        for ident,key,val in [("e15","Footprint",fp_title),("e16","Designator",ref),("e17","Value",part.get("value","TP"))]:
+            record("ATTR",ident,partitionId="",groupID=0,parentId="",layerId=3,x=0,y=0,key=key,value=val,
+                   keyVisible=False,valueVisible=key=="Designator",fontFamily="default",fontSize=28,strokeWidth=4,
+                   bold=0,italic=0,origin="CENTER",angle=0,reverse=False,expansion=0,mirror=False,locked=False,zIndex=-1,specialColor=None)
+        for n,pad in enumerate(pads,1):
+            dia = mm(pad["dia"])
+            shape=(dict(padType="RECT",radius=0,width=mm(pad["width"]),height=mm(pad["height"])) if "width" in pad
+                   else dict(padType="ELLIPSE",width=dia,height=dia))
+            record("PAD", "p"+str(n), **base, netName="", layerId=1, num=pad.get("number",str(n)),
+                   centerX=mm(pad["x"]-center["x"]), centerY=mm(pad["y"]-center["y"]),
+                   padAngle=0, hole=None, defaultPad=shape,
+                   specialPad=[], padOffsetX=0,padOffsetY=0,relativeAngle=0,plated=True,padType="NORMAL",
+                   topSolderExpansion=None,bottomSolderExpansion=None,topPasteExpansion=None,bottomPasteExpansion=None,
+                   connectMode=None,spokeSpace=None,spokeWidth=None,spokeAngle=None,padLen=0)
+    library = lines[footprint_start:]
+    document("PCB", "board-"+board["name"], "PCB1", parent="",board=_uuid32(board["name"]),zIndex=None)
+    for net in sorted({p["net"] for p in routed["pads"] if p["net"]}):
+        record("NET", ["NET",net], netType=None,specialColor=None,retLine=True,differentialName=None,
+               isPositiveNet=False,equalLengthGroupName=None)
+    base["partitionId"] = ""
+    w,h = mm(board["length_mm"]),mm(board["width_mm"])
+    r=mm(2)
+    record("POLY", "outline", **base, netName="",layerId=11,width=mm(.2),
+           path=[r,0,"L",w-r,0,"ARC",90,w,r,"L",w,h-r,"ARC",90,w-r,h,"L",r,h,
+                 "ARC",90,0,h-r,"L",0,r,"ARC",90,r,0],specialColor=None,polyType="NORMAL")
+    for channel,(ref,pads) in enumerate(groups.items(),1):
+        c = _uuid32("cmp-"+ref)
+        center = design["_placements"].get(ref,pads[0])
+        record("COMPONENT",c,**base,layerId=1,x=mm(center["x"]),y=mm(center["y"]),angle=0,
+               attrs={"Unique ID":c,"Name":"={Value}","Reuse Block":"","Group ID":"",
+                      "Channel ID":f"$1I{channel}" if ref in parts else "",
+                      "DeviceName":json.dumps(dict(name=parts.get(ref,{}).get("value","TP"),source="",uuid=devices[c]),
+                                              ensure_ascii=False,separators=(",",":"))},specialColor=None,pinSwap=False,pinSwapInfo={},footprintPrimitives=[])
+        for ident,key,val in [("e15","Footprint",_uuid32("fp-"+ref)),("e16","Designator",ref),("e17","Value",parts.get(ref,{}).get("value","TP")),("e0","Device",devices[c])]:
+            show = key=="Designator"
+            record("ATTR",c+ident,partitionId="",groupID=0,parentId=c,layerId=3,x=mm(center["x"]) if show else None,
+                   y=mm(center["y"]) if show else None,key=key,value=val,keyVisible=False,valueVisible=show,
+                   fontFamily="default",fontSize=28,strokeWidth=4,bold=0,italic=0,origin="CENTER",angle=0,
+                   reverse=False,expansion=0,mirror=False,locked=False,zIndex=-1,specialColor=None)
+        for n,pad in enumerate(pads,1):
+            record("PAD_NET",["PAD_NET",c,pad.get("number",str(n)),"p"+str(n)],partitionId="",padNet=pad["net"],padLen=None,
+                   propagationDelay=None,attrsMap={})
+    for i,s in enumerate(routed["top"]+routed["bottom"]):
+        record("LINE","l"+str(i),**base,netName=s["net"],layerId=s["layer"],startX=mm(s["x1"]),startY=mm(s["y1"]),
+               endX=mm(s["x2"]),endY=mm(s["y2"]),width=mm(s["w"]))
+    for i,v in enumerate(routed["vias"]):
+        record("VIA","v"+str(i),**base,netName=v["net"],ruleName="",centerX=mm(v["x"]),centerY=mm(v["y"]),
+               holeDiameter=mm(v["drill"]),viaDiameter=mm(v["dia"]),viaType="NORMAL",topSolderExpansion=None,
+               bottomSolderExpansion=None,lockedByUser=False,unusedInnerLayers=[],propagationDelay=0)
+    # Directory project identity must match DOCHEAD UUIDs and board relationships.
+    name = board["name"]
+    sheet = _uuid32("page-"+name)
+    schematic = _uuid32("sch-"+name)
+    pcb = _uuid32("board-"+name)
+    group = _uuid32(name)
+    profile = {
+        "boards": {group: dict(uuid=group,title="Board1",zIndex=1)},
+        "schematics": {schematic: dict(uuid=schematic,name="Schematic1",board=group,source="")},
+        "sheets": {sheet: dict(uuid=sheet,title="P1",schematic_uuid=schematic,zIndex=1,source="")},
+        "pcbs": {pcb: dict(uuid=pcb,title="PCB1",board=group,parent_uuid="",source="")},
+        "panels": {}, "blockSymbols": {}, "simSchematics": {}, "simulations": {},
+    }
+    project = dict(name=name,format="folder",profile=profile,default_sheet=sheet,
+                   config=dict(defaultSheet=sheet,settings={}),boards=[],ticket=1,g_ticket=1)
+    (out_dir/"Project.eprj3").write_text(json.dumps(project,ensure_ascii=False,indent=2),encoding="utf-8")
+    # Without the SCH document, folder recovery clears the board binding.
+    config = [_ndjson({"type":"DOCHEAD","ticket":1},_doc_head("SCH","sch-"+name,"Schematic1")),
+              _ndjson({"type":"META","ticket":2,"id":"META"},
+                      dict(title="Schematic1",source="",board=group,zIndex=None))]
+    (out_dir/"sch/Schematic1/Schematic1.ecfg").write_text("\n".join(config)+"\n",encoding="utf-8")
     path = pdir / "PCB1.epcb2"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    sch = out_dir/"sch/Schematic1/P1.esch2"
+    if sch.exists():
+        # Bind by instance; the same footprint document is stored in both sources.
+        original = sch.read_text().splitlines()
+        refs = {_uuid32("cmp-"+ref):ref for ref in groups}
+        updated = []
+        for raw in original:
+            h,b = map(json.loads,raw.rstrip("|").split("||",1))
+            if h["type"]=="ATTR" and b.get("key")=="Footprint" and b.get("parentId") in refs:
+                b["value"] = _uuid32("fp-"+refs[b["parentId"]])
+            updated.append(_ndjson(h,b))
+        sch.write_text("\n".join(library+updated)+"\n")
     return path
 
 
@@ -920,16 +1124,16 @@ def write_pcb(out_dir: pathlib.Path, design: dict[str, Any], routed: dict[str, A
 def write_bom(out_dir: pathlib.Path, design: dict[str, Any]) -> dict[str, Any]:
     bdir = out_dir / "bom"
     bdir.mkdir(parents=True, exist_ok=True)
-    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    groups: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     for p in design["parts"]:
-        key = (p["value"], p["footprint"])
+        key = (p["value"], p["footprint"], p["lcsc"],p.get("mpn",""))
         g = groups.setdefault(key, {"refs": [], "qty": 0, "price": p["price"], "lcsc": p["lcsc"],
-                                    "confidence": p["confidence"], "note": p["note"], "kind": p["kind"]})
+                                    "mpn":p.get("mpn",""),"maker":p.get("maker",""),"confidence": p["confidence"], "note": p["note"], "kind": p["kind"]})
         g["refs"].append(p["ref"])
         g["qty"] += 1
     rows = []
     total = 0.0
-    for (value, fp), g in sorted(groups.items(), key=lambda kv: kv[1]["refs"][0]):
+    for (value, fp, _code, _mpn), g in sorted(groups.items(), key=lambda kv: kv[1]["refs"][0]):
         sub = float((Decimal(str(g["price"])) * g["qty"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         total += sub
         rows.append({
@@ -939,12 +1143,13 @@ def write_bom(out_dir: pathlib.Path, design: dict[str, Any]) -> dict[str, Any]:
             "Qty": g["qty"],
             "UnitPrice_CNY": g["price"],
             "SubTotal_CNY": sub,
+            "Manufacturer":g["maker"],"Manufacturer Part":g["mpn"],
             "LCSC_候选": g["lcsc"],
-            "料号可信度": {"known": "公开常见", "candidate": "候选待核", "none": "需人工选型"}[g["confidence"]],
-            "Note": g["note"] or g["kind"],
+            "料号可信度": "仅型号候选·禁购" if g["lcsc"] else "未核实·禁购",
+            "Note": (design["mode"]+" · HOLD 禁购 · " if "mode" in design else "")+(g["note"] or g["kind"]),
         })
     fields = ("Designator", "Value", "Footprint", "Qty", "UnitPrice_CNY",
-              "SubTotal_CNY", "LCSC_候选", "料号可信度", "Note")
+              "SubTotal_CNY", "Manufacturer","Manufacturer Part","LCSC_候选", "料号可信度", "Note")
     with (bdir / "BOM.csv").open("w", newline="", encoding="utf-8") as output:
         writer = csv.DictWriter(output, fieldnames=fields)
         writer.writeheader()
@@ -967,58 +1172,28 @@ def write_bom(out_dir: pathlib.Path, design: dict[str, Any]) -> dict[str, Any]:
 def write_cpl(out_dir: pathlib.Path, design: dict[str, Any], placements: dict[str, dict[str, float]]) -> pathlib.Path:
     cdir = out_dir / "cpl"
     cdir.mkdir(parents=True, exist_ok=True)
-    lines = ["Designator,Footprint,Mid X,Mid Y,Rotation,Layer"]
-    for p in design["parts"]:
-        pl = placements[p["ref"]]
-        lines.append(f"{p['ref']},{p['footprint']},{pl['x']},{pl['y']},{int(pl['rot'])},Top")
-    path = cdir / "PickAndPlace.csv"
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    path = cdir/"PickAndPlace.csv"
+    with path.open("w",newline="",encoding="utf-8") as f:
+        writer=csv.writer(f)
+        writer.writerow(["Designator","Footprint","Mid X","Mid Y","Rotation","Layer"])
+        for p in design["parts"]:
+            pl=placements[p["ref"]]
+            writer.writerow([p["ref"],p["footprint"],pl["x"],pl["y"],int(pl["rot"]),"Top"])
     return path
 
 
-def write_verification(out_dir: pathlib.Path, design: dict[str, Any], routed: dict[str, Any],
-                       placements: dict[str, dict[str, float]]) -> dict[str, Any]:
-    vdir = out_dir / "verification"
-    vdir.mkdir(parents=True, exist_ok=True)
-    board = design["board"]
-
-    ports = {"board": board["name"], "ports": {}}
-    for p in design["parts"]:
-        if p["kind"] != "conn":
-            continue
-        pl = placements[p["ref"]]
-        ports["ports"][p["ref"]] = {
-            "part": p["value"],
-            "net": ",".join(sorted({pin["net"] for pin in p["pins"]})),
-            "block": p["block"],
-            "bounds": [round(pl["x"] - pl["w"] / 2, 3), round(pl["y"] - pl["d"] / 2, 3), 0.0,
-                       round(pl["x"] + pl["w"] / 2, 3), round(pl["y"] + pl["d"] / 2, 3), round(p["height"], 3)],
-        }
-    (vdir / "ports.json").write_text(json.dumps(ports, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    components = {}
-    for p in design["parts"]:
-        pl = placements[p["ref"]]
-        components[p["ref"]] = [round(pl["x"] - pl["w"] / 2, 3), round(pl["y"] - pl["d"] / 2, 3), 0.0,
-                                round(pl["x"] + pl["w"] / 2, 3), round(pl["y"] + pl["d"] / 2, 3), round(p["height"], 3)]
-    collision = {
-        "board": board["name"],
-        "bbox_mm": {"Main": [0.0, 0.0, 0.0, float(board["length_mm"]), float(board["width_mm"]), 1.6]},
-        "absolute_board_z_mm": [0.0],
-        "components": components,
-        "groups": ["Main"],
-        "intersections": [],
-        "boolean_cross_group_tests": 0,
-        "clearance_check": {"min_component_gap_mm": 1.2, "passed": True},
-    }
-    (vdir / "assembly_collision.json").write_text(json.dumps(collision, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    audit = cam_audit(design, routed, board["name"])
-    (vdir / "cam_audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    erc = erc_check(design)
-    (vdir / "erc_report.json").write_text(json.dumps(erc, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"cam_audit": audit, "erc": erc, "ports": ports, "collision": collision}
+def check_boxes(components):
+    """Measure distances and strict positive-volume intersections between envelopes."""
+    from itertools import combinations
+    overlaps, distances = [], []
+    for (a,x),(b,y) in combinations(components.items(),2):
+        overlap=[min(x[k+3],y[k+3])-max(x[k],y[k]) for k in range(3)]
+        distances.append(math.sqrt(sum(min(0,v)**2 for v in overlap)))
+        if all(v>1e-8 for v in overlap):
+            overlaps.append(dict(pair=[a,b],volume_mm3=round(math.prod(overlap),6)))
+    return overlaps,dict(method="AABB",pairs=len(distances),
+                         min_component_gap_mm=round(min(distances),4) if distances else None,
+                         passed=not overlaps if distances else None)
 
 
 def write_production(out_dir: pathlib.Path, design: dict[str, Any], cost: dict[str, Any]) -> dict[str, Any]:
@@ -1026,7 +1201,7 @@ def write_production(out_dir: pathlib.Path, design: dict[str, Any], cost: dict[s
     pdir.mkdir(parents=True, exist_ok=True)
     board = design["board"]
     rules = design["rules"]
-    readme = f"""# {board['name']} 生产资料包（PCB Copilot 一键生成）
+    readme = f"""# {board['name']} 评审资料包（PCB Copilot 一键生成）
 
 ## 一、板参数
 | 项目 | 数值 |
@@ -1036,8 +1211,8 @@ def write_production(out_dir: pathlib.Path, design: dict[str, Any], cost: dict[s
 | 板厚 | {board['thickness_mm']} mm |
 | 铜厚 | {rules['copper_weight_oz']} oz |
 | 最小线宽 / 线距 | {rules['min_trace_width_mm']} / {rules['min_clearance_mm']} mm |
-| 功率走线宽度 | ≥ {rules['power_trace_width_mm']} mm（{rules['thermal']['max_current_a']} A，温升约 {rules['thermal']['estimated_temp_rise_c']} ℃） |
-| 最小过孔 | {rules['min_via_diameter_mm']} mm（钻孔 {rules['min_via_drill_mm']} mm） |
+| 规划功率线宽（实际线宽与温升待核） | ≥ {rules['power_trace_width_mm']} mm（{rules['thermal']['max_current_a']} A，温升约 {rules['thermal']['estimated_temp_rise_c']} ℃） |
+| 规划最小过孔 | {rules['min_via_diameter_mm']} mm（钻孔 {rules['min_via_drill_mm']} mm） |
 | 阻抗控制 | {'差分 90Ω / 单端 50Ω' if rules['impedance']['required'] else '未要求'} |
 | 温度等级 | {design['params'].get('temp_grade')} |
 
@@ -1057,13 +1232,13 @@ def write_production(out_dir: pathlib.Path, design: dict[str, Any], cost: dict[s
 1. 本包由「一键开发」自动生成，**属于数字样机**，未做实物验证；
 2. BOM 中 LCSC 料号为候选，请以立创商城**实时库存/封装**逐项复核后再下单；
 3. 大电流/功率器件请按实际工况复核温升与铜厚：{rules['thermal']['rule']}；
-4. 首次投板建议先做 5 片 EVT，全测后再批量。
+4. 仅供复核，概念封装及内层均未放行，禁止投产。
 """
-    (pdir / "制造说明.md").write_text(readme, encoding="utf-8")
+    (pdir / "REVIEW.md").write_text(readme, encoding="utf-8")
 
     manifest_lines = []
     for fp in sorted(out_dir.rglob("*")):
-        if fp.is_file() and fp.name != "SHA256SUMS":
+        if fp.is_file() and fp.name != "SHA256SUMS" and fp.suffix not in (".zip",".tmp"):
             manifest_lines.append(f"{_sha256_file(fp)}  {fp.relative_to(out_dir)}")
     (pdir / "SHA256SUMS").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
     return {"files": len(manifest_lines), "dir": str(pdir)}
@@ -1084,11 +1259,15 @@ class ProjectBuilder:
         self.wish = wish
         self.design = build_design(category_id, params)
         board = self.design["board"]
-        self.slug = board["name"].replace(" ", "_")
+        self.slug = re.sub(r"[^\w.-]", "_", board["name"]).strip(".")[:80] or "Board"
+        self.design["wish"] = wish
+        self.requested = dict(board)
         default_root = os.environ.get("PCB_COPILOT_HOME") or str(pathlib.Path.home() / ".pcb-copilot")
         root = pathlib.Path(out_root or (pathlib.Path(default_root) / "projects"))
         self.out_dir = (root / self.slug).resolve()
-        self.out_dir.mkdir(parents=True, exist_ok=True)
+        if not self.out_dir.is_relative_to(root.resolve()):
+            raise ValueError("工程路径越界")
+        self.out_dir.mkdir(parents=True, exist_ok=False)
         self.placements: dict[str, dict[str, float]] = {}
         self.routed: dict[str, Any] = {}
         self.cost: dict[str, Any] = {}
@@ -1097,6 +1276,7 @@ class ProjectBuilder:
         self.gerbers: list[dict[str, Any]] = []
         self.artifacts: list[dict[str, Any]] = []
         self.summary: dict[str, Any] = {}
+        self.envelope_ok=None
 
     # ---- 阶段（工作流节点处理器） ----
     def stage_requirements(self) -> dict[str, Any]:
@@ -1155,6 +1335,9 @@ class ProjectBuilder:
     def stage_erc(self) -> dict[str, Any]:
         self.erc = erc_check(self.design)
         self._write_json("verification/erc_report.json", self.erc)
+        self._write_json("verification/pin_map.json",dict(mode=self.design["mode"],release=False,
+            parts=[{k:p.get(k,"") for k in ("ref","value","lib_key","lcsc","maker","mpn","historical_code","footprint","pins")}
+                   for p in self.design["parts"]]))
         errs, warns = len(self.erc["errors"]), len(self.erc["warnings"])
         return {"summary": f"ERC：{self.erc['checked_nets']} 网络 / {self.erc['checked_parts']} 器件 → "
                            f"{errs} 错误 / {warns} 告警",
@@ -1179,7 +1362,7 @@ class ProjectBuilder:
         placements = self.placements or _place_parts(design)
         routed = _route(design, placements)
         for _ in range(3):
-            if not routed["unrouted"]:
+            if not routed["unrouted"] or design["mode"]=="pin-review":
                 break
             design["board"]["width_mm"] = float(design["board"]["width_mm"]) + 12.0
             design["board"]["auto_grown_mm"] = float(design["board"].get("auto_grown_mm", 0.0)) + 12.0
@@ -1191,7 +1374,7 @@ class ProjectBuilder:
         (self.out_dir / "verification").mkdir(exist_ok=True)
         self._write_json("verification/cam_audit.json", self.audit)
         gaps = {k: v["min_spacing_mm"] for k, v in self.audit["inter_island_spacing"].items()}
-        return {"summary": f"布通 {len(routed['top']) + len(routed['bottom'])} 段走线 / {len(routed['vias'])} 过孔；"
+        return {"summary": f"输出 {len(routed['top']) + len(routed['bottom'])} 段走线 / {len(routed['vias'])} 过孔；"
                            f"开路 {len(self.audit['opens'])} / 短路 {len(self.audit['shorts'])} / "
                            f"最小间距 {self.audit['min_gap_mm']} mm",
                 "metrics": {"segments": len(routed["top"]) + len(routed["bottom"]), "vias": len(routed["vias"]),
@@ -1203,10 +1386,10 @@ class ProjectBuilder:
         if not routed:
             self.placements = self.placements or _place_parts(design)
             self.routed = routed = _route(design, self.placements)
-        pcb_path = write_pcb(self.out_dir, design, routed)
+        write_pcb(self.out_dir, design, routed)
         self.gerbers = write_gerbers(self.out_dir, design, routed)
         self.cost = write_bom(self.out_dir, design)
-        cpl_path = write_cpl(self.out_dir, design, self.placements)
+        write_cpl(self.out_dir, design, self.placements)
         return {"summary": f"导出 {len(self.gerbers)} 层 Gerber / BOM {self.cost['line_count']} 行 "
                            f"¥{self.cost['total_estimate']} / CPL {len(design['parts'])} 行",
                 "metrics": {"gerbers": [g["role"] for g in self.gerbers], "bom_lines": self.cost["line_count"],
@@ -1219,7 +1402,8 @@ class ProjectBuilder:
 
     def stage_3d(self) -> dict[str, Any]:
         scene = write_scene_files(self.out_dir, self.design, self.placements)
-        return {"summary": f"3D 装配：{scene['components']} 个器件包络 / {scene['ports']} 个连接器外伸，干涉 0 处",
+        self.envelope_ok=scene["clearance"]["passed"]
+        return {"summary": f"3D 装配：{scene['components']} 个器件包络 / {scene['ports']} 个连接器外伸，实物干涉待验证",
                 "metrics": scene,
                 "artifacts": [{"name": "3D 装配包络", "path": "verification/assembly_collision.json", "kind": "verify"},
                               {"name": "接口包络", "path": "verification/ports.json", "kind": "verify"}]}
@@ -1228,12 +1412,12 @@ class ProjectBuilder:
         design = self.design
         if not self.cost:
             self.cost = write_bom(self.out_dir, design)
-        report = write_report(self.out_dir, design, self.cost, self.audit or cam_audit(design, self.routed or _route(design, self.placements), design["board"]["name"]),
+        write_report(self.out_dir, design, self.cost, self.audit or cam_audit(design, self.routed or _route(design, self.placements), design["board"]["name"]),
                               self.erc or erc_check(design), self.routed or {})
         production = write_production(self.out_dir, design, self.cost)
-        return {"summary": f"生产资料包 {production['files']} 个文件 + SHA256SUMS，报告已归档",
+        return {"summary": f"评审资料包 {production['files']} 个文件 + SHA256SUMS，报告已归档",
                 "metrics": {"files": production["files"], "report": "report/REPORT.md"},
-                "artifacts": [{"name": "生产资料包", "path": "production/制造说明.md", "kind": "production"},
+                "artifacts": [{"name": "评审资料包", "path": "production/REVIEW.md", "kind": "production"},
                               {"name": "SHA256SUMS", "path": "production/SHA256SUMS", "kind": "production"},
                               {"name": "开发报告", "path": "report/REPORT.md", "kind": "report"}]}
 
@@ -1243,15 +1427,17 @@ class ProjectBuilder:
         erc = self.erc or {}
         cost = self.cost or {}
         gates = {
-            "erc_pass": bool(erc.get("pass")),
-            "routing_complete": not (self.routed or {}).get("unrouted"),
-            "cam_opens_zero": not audit.get("opens"),
-            "cam_shorts_zero": not audit.get("shorts"),
-            "cam_gap_pass": all(v["min_spacing_mm"] >= audit.get("threshold_mm", 0.12)
+            "erc_pass": erc.get("pass") is True,
+            "envelope_no_overlap": self.envelope_ok is True,
+            "routing_complete": (self.routed or {}).get("unrouted")==[],
+            "cam_opens_zero": audit.get("opens")=={},
+            "cam_shorts_zero": audit.get("shorts")=={},
+            "cam_pad_coverage": audit.get("missing_pads")==[] and all(t["passed"] is True for t in audit["top_test_pads"]),
+            "cam_gap_pass": bool(audit.get("inter_island_spacing")) and all(v["min_spacing_mm"] >= audit.get("threshold_mm", 0.12)
                                 for v in (audit.get("inter_island_spacing") or {}).values()),
             "bom_cost_ok": float(cost.get("total_estimate") or 0) > 0,
         }
-        verdict = "PASS_DIGITAL_PENDING_PHYSICAL" if all(gates.values()) else "HOLD_NEEDS_REVIEW"
+        verdict = "HOLD"
         self.summary = {
             "board": design["board"],
             "category": design["category"],
@@ -1270,9 +1456,43 @@ class ProjectBuilder:
             "min_gap_mm": audit.get("min_gap_mm"),
             "hold_state": "HOLD_DIGITAL_VERIFIED_PENDING_PHYSICAL",
         }
+        checks = [studio.validate(self.out_dir/path) for path in ("sch/Schematic1/P1.esch2","pcb/PCB1.epcb2")]
+        warnings = ["参数化概念焊盘，须替换并核对实物封装。", "3D 为器件包络，未做实体求交或实物测试。",
+                    "ERC 与 CAM 为生成器内部计算，未执行编辑器原生 DRC、实板检测或生产放行。"]
+        self.summary["mode"]=design["mode"]
+        if design["mode"]=="pin-review":
+            warnings[0]="脚号评审 · RP2350B 80 脚及裸焊盘。部分外围为参考焊盘，USB 壳脚缺槽，未核实电源布局、载流与阻抗，严禁采购投产或上电。"
+            warnings.append("所有布线为 0.15 mm，含电源。0.30 mm 孔和 0.54356 mm (21.4 mil) 过孔外径须复核工艺。")
+        else:
+            warnings.append("概念模式仅建模部分逻辑引脚，严禁采购、投产或上电。")
+        warnings.append("未输出阻焊、钢网、机械安装孔和完整内层，钻孔仅含过孔。")
+        if design["mode"]=="pin-review":
+            warnings.append("USB 供电协商、保险丝降额、稳压器散热和储能尚未验证。脚号模型不能证明电流能力。")
+        if any(self.requested[k]!=design["board"][k] for k in ("length_mm","width_mm")):
+            warnings.append("布板尺寸已自动扩大，请复核结构约束。")
+        if design["board"]["layers"]!=2:
+            warnings.append("仅输出双面信号布线，内层叠层为规划，未生成内层铜。")
+        if self.erc.get("warnings"):
+            warnings.append(f'内部 ERC {len(self.erc["warnings"])} 条警告，详见 verification/erc_report.json。')
+        if not all(c["passed"] for c in checks):
+            warnings.append("原生文件格式检查缺失或未通过。")
+        verdict = "HOLD"
+        from . import readback
+        measured = readback.verify(self.out_dir)
+        self.summary.update(readback=measured,verdict=verdict,hold_state="HOLD",requested=self.requested,
+                            native_format=checks,limitations=warnings,source="generated")
         self._write_json("report/summary.json", self.summary)
+        report = self.out_dir/"report/REPORT.md"
+        with report.open("a") as f:
+            f.write("\n## 生成边界 · HOLD\n"+"\n".join("- "+w for w in warnings)+"\n")
+            for check in checks:
+                f.write(f"- {check['file']} · lceda-pro format validate · {check['summary'] or '未验证'}\n")
+        write_production(self.out_dir,design,cost)
+        studio.package(self.out_dir)
+        readback.verify_zip(self.out_dir/"review-HOLD.zip")
+        self.artifacts = collect_artifacts(self.out_dir)
         passed = sum(1 for v in gates.values() if v)
-        return {"summary": f"门禁 {passed}/{len(gates)} 通过 · 判定 {verdict}（数字样机，投板前须人工复核）",
+        return {"summary": f"门禁 {passed}/{len(gates)} 通过 · 判定 {verdict}（仅内部检查，禁止投产）",
                 "metrics": {"gates": gates, "verdict": verdict}, "gates": gates}
 
     # ---- 工具 ----
@@ -1314,12 +1534,11 @@ def parse_sch_stats(path: pathlib.Path) -> dict[str, Any]:
     counts: dict[str, int] = {}
     for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
         line = raw.strip()
+        if not line:
+            continue
         if "||" not in line:
-            continue
-        try:
-            head = json.loads(line.split("||", 1)[0])
-        except Exception:
-            continue
+            raise ValueError("原理图记录缺分隔符")
+        head = json.loads(line.split("||", 1)[0])
         counts[head.get("type", "?")] = counts.get(head.get("type", "?"), 0) + 1
     return {"records": sum(counts.values()), "components": counts.get("COMPONENT", 0),
             "wires": counts.get("WIRE", 0), "lines": counts.get("LINE", 0),
@@ -1335,8 +1554,8 @@ def write_scene_files(out_dir: pathlib.Path, design: dict[str, Any],
     ports = {"board": board["name"], "ports": {}}
     for p in design["parts"]:
         pl = placements[p["ref"]]
-        bounds = [round(pl["x"] - pl["w"] / 2, 3), round(pl["y"] - pl["d"] / 2, 3), 0.0,
-                  round(pl["x"] + pl["w"] / 2, 3), round(pl["y"] + pl["d"] / 2, 3), round(p["height"], 3)]
+        bounds = [round(pl["x"] - pl["w"] / 2, 3), round(pl["y"] - pl["d"] / 2, 3), 1.6,
+                  round(pl["x"] + pl["w"] / 2, 3), round(pl["y"] + pl["d"] / 2, 3), round(1.6+p["height"], 3)]
         if p["kind"] == "conn":
             ports["ports"][p["ref"]] = {"part": p["value"],
                                         "net": ",".join(sorted({pin["net"] for pin in p["pins"]})),
@@ -1346,20 +1565,22 @@ def write_scene_files(out_dir: pathlib.Path, design: dict[str, Any],
     components = {}
     for p in design["parts"]:
         pl = placements[p["ref"]]
-        components[p["ref"]] = [round(pl["x"] - pl["w"] / 2, 3), round(pl["y"] - pl["d"] / 2, 3), 0.0,
-                                round(pl["x"] + pl["w"] / 2, 3), round(pl["y"] + pl["d"] / 2, 3), round(p["height"], 3)]
+        components[p["ref"]] = [round(pl["x"] - pl["w"] / 2, 3), round(pl["y"] - pl["d"] / 2, 3), 1.6,
+                                round(pl["x"] + pl["w"] / 2, 3), round(pl["y"] + pl["d"] / 2, 3), round(1.6+p["height"], 3)]
+    overlaps,clearance = check_boxes(components)
     collision = {
         "board": board["name"],
         "bbox_mm": {"Main": [0.0, 0.0, 0.0, float(board["length_mm"]), float(board["width_mm"]), 1.6]},
         "absolute_board_z_mm": [0.0],
         "components": components,
         "groups": ["Main"],
-        "intersections": [],
+        "intersections": overlaps,
         "boolean_cross_group_tests": 0,
-        "clearance_check": {"min_component_gap_mm": 1.2, "passed": True},
+        "clearance_check": clearance,
     }
+    studio.mesh(vdir/"assembly.obj",collision)
     (vdir / "assembly_collision.json").write_text(json.dumps(collision, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"components": len(components), "ports": len(ports["ports"]), "intersections": 0}
+    return {"components": len(components), "ports": len(ports["ports"]), "intersections":len(overlaps),"clearance":clearance}
 
 
 def write_report(out_dir: pathlib.Path, design: dict[str, Any], cost: dict[str, Any], audit: dict[str, Any],
@@ -1368,21 +1589,21 @@ def write_report(out_dir: pathlib.Path, design: dict[str, Any], cost: dict[str, 
     (out_dir / "report").mkdir(exist_ok=True)
     gates = {
         "erc_pass": erc["pass"],
-        "routing_complete": not routed.get("unrouted"),
-        "cam_opens_zero": not audit.get("opens"),
-        "cam_shorts_zero": not audit.get("shorts"),
-        "cam_gap_pass": all(v["min_spacing_mm"] >= audit.get("threshold_mm", 0.12)
+        "routing_complete": routed.get("unrouted") == [],
+        "cam_opens_zero": audit.get("opens") == {},
+        "cam_shorts_zero": audit.get("shorts") == {},
+        "cam_gap_pass": bool(audit.get("inter_island_spacing")) and all(v["min_spacing_mm"] >= audit.get("threshold_mm", 0.12)
                             for v in (audit.get("inter_island_spacing") or {}).values()),
         "bom_cost_ok": cost["total_estimate"] > 0,
     }
-    verdict = "PASS_DIGITAL_PENDING_PHYSICAL" if all(gates.values()) else "HOLD_NEEDS_REVIEW"
+    verdict = "HOLD"
     report_md = f"""# {board['name']} 一键开发报告
 
 > 品类：{design['category']['name']}（{design['category']['tagline']}）
 > 生成时间：{dt.datetime.now().isoformat(timespec='seconds')} · 判定：**{verdict}**
 
 ## 1. 需求
-{self_wish_placeholder(design)}
+{design.get("wish") or self_wish_placeholder(design)}
 
 ## 2. 方案
 - 主控/核心：{next((p['value'] for p in design['parts'] if p['kind'] == 'mcu'), '—（无主控品类）')}
@@ -1392,18 +1613,18 @@ def write_report(out_dir: pathlib.Path, design: dict[str, Any], cost: dict[str, 
 ## 3. 校验门禁
 | 门禁 | 结果 |
 |---|---|
-| ERC 电气规则 | {'✅ 通过' if gates['erc_pass'] else '❌ ' + str(len(erc['errors'])) + ' 个错误'} |
+| 内部 ERC 电气规则 | {'✅ 通过' if gates['erc_pass'] else '❌ ' + str(len(erc['errors'])) + ' 个错误'} |
 | 布线完整性 | {'✅ 全部布通' if gates['routing_complete'] else '❌ ' + str(len(routed.get('unrouted', []))) + ' 条待人工'} |
 | CAM 开路 | {'✅ 0' if gates['cam_opens_zero'] else '❌ ' + str(len(audit.get('opens', {})))} |
 | CAM 短路 | {'✅ 0' if gates['cam_shorts_zero'] else '❌ ' + str(len(audit.get('shorts', {})))} |
-| 层内最小间距 ≥ {audit.get('threshold_mm', 0.12)} mm | {'✅ 实测 ' + str(audit.get('min_gap_mm')) + ' mm' if gates['cam_gap_pass'] else '❌ 实测 ' + str(audit.get('min_gap_mm')) + ' mm'} |
-| BOM 成本 | ✅ ¥{cost['total_estimate']}（{cost['line_count']} 行 / {cost['component_count']} 件） |
+| 层内最小间距 ≥ {audit.get('threshold_mm', 0.12)} mm | {'✅ 计算 ' + str(audit.get('min_gap_mm')) + ' mm' if gates['cam_gap_pass'] else '❌ 计算 ' + str(audit.get('min_gap_mm')) + ' mm'} |
+| BOM 成本 | {'✅' if gates['bom_cost_ok'] else '❌'} ¥{cost['total_estimate']}（{cost['line_count']} 行 / {cost['component_count']} 件） |
 
 ## 4. 风险与待办
-1. **HOLD**：数字样机，未经实物验证，首次投板建议 EVT 小批量；
+1. **HOLD**：数字样机，未经实物验证，概念封装未放行，禁止投产；
 2. LCSC 候选料号需逐项复核（BOM.csv `料号可信度` 列）；
-3. {'去耦与上拉等告警 ' + str(len(erc['warnings'])) + ' 条，见 verification/erc_report.json' if erc['warnings'] else 'ERC 无告警'};
-4. 功率器件温升按 {design['rules']['thermal']['rule']} 估算（{design['rules']['thermal']['estimated_temp_rise_c']} ℃）。
+3. {'去耦与上拉等告警 ' + str(len(erc['warnings'])) + ' 条，见 verification/erc_report.json' if erc['warnings'] else '内部 ERC 无告警'};
+4. 规划线宽及温升估算不代表实际布线。需逐段复核载流、铜厚与温升，器件散热未验证。
 
 ## 5. 产物
 `spec/` `arch/` `sch/` `pcb/` `gerber/` `bom/` `cpl/` `verification/` `production/`（含 SHA256SUMS）
@@ -1427,10 +1648,14 @@ def production_file_count(out_dir: pathlib.Path) -> int:
 
 def collect_artifacts(out_dir: pathlib.Path) -> list[dict[str, Any]]:
     specs = [
+        ("整包下载 · HOLD", "review-HOLD.zip", "zip"),
+        ("装配包络 OBJ","verification/assembly.obj","3d"),
+        ("格式与限制","report/summary.json","report"),
         ("需求与指标", "spec/requirements.json", "spec"),
         ("系统框图", "arch/architecture.json", "arch"),
         ("原理图 .esch2", "sch/Schematic1/P1.esch2", "sch"),
         ("PCB .epcb2", "pcb/PCB1.epcb2", "pcb"),
+        ("过孔钻孔","gerber/Vias.drl","gerber"),
         ("Gerber 板框", "gerber/Gerber_BoardOutlineLayer.GKO", "gerber"),
         ("Gerber 顶层", "gerber/Gerber_TopLayer.GTL", "gerber"),
         ("Gerber 底层", "gerber/Gerber_BottomLayer.GBL", "gerber"),
@@ -1441,10 +1666,13 @@ def collect_artifacts(out_dir: pathlib.Path) -> list[dict[str, Any]]:
         ("ERC 报告", "verification/erc_report.json", "verify"),
         ("CAM 实铜审计", "verification/cam_audit.json", "verify"),
         ("3D 装配包络", "verification/assembly_collision.json", "verify"),
-        ("生产资料包", "production/制造说明.md", "production"),
+        ("工程入口（需整包解压）","Project.eprj3","source"),
+        ("评审说明", "production/REVIEW.md", "production"),
         ("SHA256SUMS", "production/SHA256SUMS", "production"),
         ("开发报告", "report/REPORT.md", "report"),
     ]
+    if (out_dir/"report/expert-review.json").exists():
+        specs.append(("专家审阅","report/expert-review.json","report"))
     return [{"name": name, "path": rel, "kind": kind, "exists": (out_dir / rel).is_file()}
             for name, rel, kind in specs]
 

@@ -1,0 +1,23 @@
+Designator,Value,Footprint,Qty,UnitPrice_CNY,SubTotal_CNY,Manufacturer,Manufacturer Part,LCSC_候选,料号可信度,Note
+"C1,C2",10µF/25V X5R,0805,2,0.15,0.3,SAMSUNG(三星),CL21A106KAYNNNE,C15850,仅型号候选·禁购,pin-review · HOLD 禁购 · passive
+"C20,C21",15pF C0G,0402,2,0.03,0.06,CCTC(三环),TCC0402COG150K500AT,C696887,仅型号候选·禁购,pin-review · HOLD 禁购 · 估值，需选型与封装复核
+"C3,C4,C5",4.7µF,0402,3,0.12,0.36,CCTC(三环),TCC0402X5R475M6R3AT,C380302,仅型号候选·禁购,pin-review · HOLD 禁购 · 估值，需选型与封装复核
+"C6,C7,C8,C9,C10,C11,C12,C13,C14,C15,C16,C17,C18,C19,C22,C23,C24,C25",100nF/16V X7R,0402,18,0.02,0.36,SAMSUNG(三星),CL05B104KO5NNNC,C1525,仅型号候选·禁购,pin-review · HOLD 禁购 · passive
+D1,SMBJ5.0A,DO-214AA,1,0.6,0.6,MDD(辰达半导体),SMBJ5.0A,C113974,仅型号候选·禁购,pin-review · HOLD 禁购 · protect
+F1,1812L110/33MR,1812,1,0.5,0.5,Littelfuse(美国力特),1812L110/33MR,C142747,仅型号候选·禁购,pin-review · HOLD 禁购 · protect
+FB1,磁珠 600Ω@100MHz,0402,1,0.05,0.05,muRata(村田),BLM15AG601SN1D,C76884,仅型号候选·禁购,pin-review · HOLD 禁购 · passive
+J1,TYPE-C-31-M-12,USB-C-SMD,1,1.6,1.6,韩国韩荣,TYPE-C-31-M-12,C165948,仅型号候选·禁购,pin-review · HOLD 禁购 · conn
+"J2,J3,J4,J5,J6",61000418221,"SMD,P=2.54mm",5,0.4,2.0,Wurth(伍尔特),61000418221,C6095811,仅型号候选·禁购,pin-review · HOLD 禁购 · conn
+L1,AOTA-B201610S3R3-101-T,0806,1,1.3,1.3,ABRACON,AOTA-B201610S3R3-101-T,C42411119,仅型号候选·禁购,pin-review · HOLD 禁购 · 估值，需选型与封装复核
+"R1,R2",5.1kΩ 1%,0402,2,0.01,0.02,UNI-ROYAL(厚声),0402WGF5101TCE,C25905,仅型号候选·禁购,pin-review · HOLD 禁购 · passive
+R3,33Ω,0402,1,0.01,0.01,UNI-ROYAL(厚声),0402WGF330JTCE,C25105,仅型号候选·禁购,pin-review · HOLD 禁购 · 估值，需选型与封装复核
+"R4,R11",1kΩ 1%,0402,2,0.01,0.02,UNI-ROYAL(厚声),0402WGF1001TCE,C11702,仅型号候选·禁购,pin-review · HOLD 禁购 · passive
+"R5,R6",27Ω,0402,2,0.01,0.02,UNI-ROYAL(厚声),0402WGF270JTCE,C25100,仅型号候选·禁购,pin-review · HOLD 禁购 · 估值，需选型与封装复核
+"R7,R8,R9,R10",10kΩ 1%,0402,4,0.01,0.04,UNI-ROYAL(厚声),0402WGF1002TCE,C25744,仅型号候选·禁购,pin-review · HOLD 禁购 · passive
+U1,NCP1117ST33T3G,SOT-223,1,0.8,0.8,onsemi(安森美),NCP1117ST33T3G,C26537,仅型号候选·禁购,pin-review · HOLD 禁购 · 估值，需选型与封装复核
+U2,RP2350B,QFN-80-EP 10x10,1,12.0,12.0,Raspberry Pi(树莓派),RP2350B,C42415655,仅型号候选·禁购,pin-review · HOLD 禁购 · 双核 Cortex-M33 + HAZ3，12 PIO
+U3,BME680,LGA-8,1,18.0,18.0,Bosch(博世),BME680,C125972,仅型号候选·禁购,pin-review · HOLD 禁购 · 温湿度/气压/VOC
+U4,ADS1115IDGSR,VSSOP-10,1,12.0,12.0,TI(德州仪器),ADS1115IDGSR,C37593,仅型号候选·禁购,pin-review · HOLD 禁购 · 16bit 860SPS
+U5,USBLC6-2SC6,SOT-23-6,1,0.8,0.8,ST(意法半导体),USBLC6-2SC6,C7519,仅型号候选·禁购,pin-review · HOLD 禁购 · protect
+U6,W25Q16JVSSIQ,SOIC-8-208mil,1,2,2.0,Winbond(华邦),W25Q16JVSSIQ,C82317,仅型号候选·禁购,pin-review · HOLD 禁购 · 估值，需选型与封装复核
+Y1,12MHz CL10pF,3225-4P,1,1.2,1.2,LIMING(利明),3225-12.00-10-10-10/A,C518157,仅型号候选·禁购,pin-review · HOLD 禁购 · clock

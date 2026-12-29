@@ -7,6 +7,7 @@ import argparse
 import threading
 import webbrowser
 
+from . import __version__
 from .app import create_server
 
 
@@ -20,9 +21,9 @@ def main() -> int:
 
     server = create_server(args.host, args.port, initial_project=args.project)
     url = f"http://{args.host}:{server.server_address[1]}/"
-    print(f"\n  PCB Copilot Workbench v2.0.0")
+    print(f"\n  PCB Copilot Workbench v{__version__}")
     print(f"  Local URL : {url}")
-    print(f"  Stop      : Ctrl+C\n", flush=True)
+    print("  Stop      : Ctrl+C\n", flush=True)
 
     if not args.no_open:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

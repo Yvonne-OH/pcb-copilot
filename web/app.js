@@ -12,14 +12,14 @@
     currentEs: null,
     pcbLayers: {}, // role -> { visible, color, label, path, data }
     pcbView: { scale: 8, ox: 40, oy: 40, dragging: false, lx: 0, ly: 0 },
-    v3d: { yaw: 0.66, pitch: 0.46, zoom: 1.0, explode: 0.18, wireframe: false, spin: false, dragging: false, lx: 0, ly: 0, raf: null },
+    v3d: { yaw: 0.66, pitch: 0.65, zoom: 1.0, explode: 0.18, wireframe: false, spin: false, dragging: false, lx: 0, ly: 0, raf: null },
     activeSkillIdx: 0,
   };
 
   const STAGE_NAMES = [
     ["S0", "需求解析"], ["S1", "备份守卫"], ["S2", "约束建模"],
     ["S3", "原理图校验"], ["S4", "布局门禁"], ["S5", "布线层序"],
-    ["S6", "实铜核验"], ["S7", "2D/3D 预览"], ["S8", "归档/HOLD"]
+    ["S6", "CAM 记录复核"], ["S7", "2D/3D 预览"], ["S8", "归档/HOLD"]
   ];
 
   const LAYER_STYLE = {
@@ -89,8 +89,12 @@
 
   // Tabs
   function switchView(name) {
+    window.scrollTo(0,0);
     $$(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.view === name));
     $$(".view").forEach(v => v.classList.toggle("active", v.id === `view-${name}`));
+    if(name!=="view3d" && state.v3d.spin){state.v3d.spin=false;$("#v3dSpinBtn").textContent="自动旋转"}
+    if (name === "flow") requestAnimationFrame(dagPaint);
+    if (name === "schematic") Studio.open();
     if (name === "pcb") setTimeout(() => { resizeCanvas($("#pcbCanvas")); fitPcb(); }, 40);
     if (name === "view3d") setTimeout(() => { resizeCanvas($("#view3dCanvas")); draw3d(); }, 40);
   }
@@ -107,7 +111,7 @@
         <div class="stage-card ${st.status}">
           <div class="sh"><span class="mono">${id}</span><span class="badge ${badgeCls}" style="padding:1px 6px;font-size:0.66rem;">${txt}</span></div>
           <div class="sn">${label}</div>
-          <div class="ss">${st.summary || "—"}</div>
+          <div class="ss">${esc(st.summary || "—")}</div>
         </div>
       `;
     }).join("");
@@ -134,15 +138,18 @@
     const prov = $("#aiProvider").value || savedAi?.provider || "deepseek";
     const model = $("#aiModel").value || savedAi?.model || "";
     $("#aiStatusLabel").textContent = hasKey || prov === "ollama"
-      ? `已连接配置：${prov} · ${model}`
+      ? `已选择配置：${prov} · ${model}`
       : "未配置 API Key（当前使用本地规则规划，点右侧「配置 AI」接入大模型）";
   }
 
   // Project scan & view hydration
+  let loadId=0, layerId=0;
   async function loadProject(path) {
+    const id=++loadId;
     if (!state.serverMode) return;
     try {
       const scan = await api("/api/project/select", { method: "POST", body: JSON.stringify({ path }) });
+      if(id!==loadId)return;
       if (!scan.ok) throw new Error(scan.error || "扫描失败");
       applyScan(scan);
       toast(`已加载工程：${scan.name}`);
@@ -153,7 +160,21 @@
   }
 
   function applyScan(scan) {
+    if (state.activeProject!==scan.root){
+      $("#enableAI").checked=false;$("#useExperts").checked=false;
+      state.chatHistory=[];state.currentEs?.close();state.currentEs=null;
+      $("#liveLogBody").textContent="";$("#termTitle").textContent="等待巡检";renderStageCards();
+      $("#chatBody")?.replaceChildren();
+      state.v3d.spin=false;
+      $("#v3dSpinBtn").textContent="自动旋转";
+    }
     state.scan = scan;
+    sessionStorage.setItem("activeWorkspace",scan.root);
+    Studio.load(scan);
+    const select=$("#layerBoard");
+    select.replaceChildren(...(scan.variants||[]).map((v,i)=>new Option(v.name,i)));
+    select.hidden=!select.options.length;
+    select.onchange=()=>loadGerberLayers(scan);
     state.activeProject = scan.root;
     const projects = $("#quickProjectSelect");
     if (![...projects.options].some(o => o.value === scan.root)) {
@@ -187,8 +208,8 @@
       box.innerHTML = scan.schematics.map(s => `
         <div class="sch-card">
           <h4>
-            <span class="mono">${s.board_hint ? `${s.board_hint} / ` : ""}${s.name}</span>
-            <span class="badge ${s.schema_ok ? "green" : "amber"}">${s.schema_ok ? "格式通过" : `告警: 缺 strikeout=${s.texts_missing_strikeout}`}</span>
+            <span class="mono">${s.board_hint ? `${esc(s.board_hint)} / ` : ""}${esc(s.name)}</span>
+            <span class="badge ${s.schema_ok ? "green" : "amber"}">${s.schema_ok ? "静态检查通过" : `告警: 缺 strikeout=${s.texts_missing_strikeout}`}</span>
           </h4>
           <div style="font-size:0.78rem;color:var(--text-secondary);display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
             <span>记录 ${s.total_records}</span>
@@ -197,9 +218,9 @@
             <span>导线 ${s.wires_count}</span>
             <span>网络 ${s.named_nets_count}</span>
           </div>
-          ${s.sample_designators?.length ? `<div style="font-size:0.73rem;color:var(--text-muted);" class="mono">位号: ${s.sample_designators.slice(0, 12).join(", ")}</div>` : ""}
+          ${s.sample_designators?.length ? `<div style="font-size:0.73rem;color:var(--text-muted);" class="mono">位号: ${esc(s.sample_designators.slice(0, 12).join(", "))}</div>` : ""}
           <div style="margin-top:8px;">
-            <button class="btn sm" data-validate-sch="${s.file}">调用校验（CLI / 静态）</button>
+            <button class="btn sm" data-validate-sch="${esc(s.file)}">调用校验（CLI / 静态）</button>
           </div>
         </div>
       `).join("");
@@ -218,7 +239,7 @@
     const schPdf = (scan.pdfs || []).find(p => /sch/i.test(p.name)) || scan.pdfs?.[0];
     if (schPdf) {
       const url = `/api/asset?file=${encodeURIComponent(schPdf.path)}`;
-      $("#schPdfBox").innerHTML = `<div style="margin-bottom:8px;font-size:0.78rem;" class="mono">${schPdf.name} · <a href="${url}" target="_blank">新窗口打开 ↗</a></div><iframe class="pdf-frame" src="${url}"></iframe>`;
+      $("#schPdfBox").innerHTML = `<div style="margin-bottom:8px;font-size:0.78rem;" class="mono">${esc(schPdf.name)} · <a href="${url}" target="_blank">新窗口打开 ↗</a></div><iframe class="pdf-frame" src="${url}"></iframe>`;
     } else {
       $("#schPdfBox").textContent = "当前工程未包含 PDF 原理图（可从嘉立创 EDA 导出 PDF 后自动预览）。";
     }
@@ -227,33 +248,37 @@
     if (imgs.length) {
       $("#schImagesGallery").innerHTML = imgs.map(im => {
         const u = `/api/asset?file=${encodeURIComponent(im.path)}`;
-        return `<figure class="g-card" data-lightbox="${u}" data-cap="${im.rel}"><img src="${u}" alt="${im.name}" loading="lazy" /><figcaption class="mono">${im.name}</figcaption></figure>`;
+        return `<figure class="g-card" data-lightbox="${u}" data-cap="${esc(im.rel)}"><img src="${u}" alt="${esc(im.name)}" loading="lazy" /><figcaption class="mono">${esc(im.name)}</figcaption></figure>`;
       }).join("");
       bindLightbox($("#schImagesGallery"));
     } else {
-      $("#schImagesGallery").innerHTML = `<div style="font-size:0.82rem;color:var(--text-muted);">当前工程未含 PNG/JPG 预览图。切换至本机 Lab2350 或前往「3D 视图」查看参考实图。</div>`;
+      $("#schImagesGallery").innerHTML = `<div style="font-size:0.82rem;color:var(--text-muted);">当前工程未含 PNG/JPG 预览图。</div>`;
     }
   }
 
   // PCB Gerber Interactive Canvas Viewer
   async function loadGerberLayers(scan) {
+    const id=++layerId;
+    scan={...scan,...scan.variants?.[$("#layerBoard").selectedIndex]};
+    $("#pcbHudTitle").textContent="读取图层…";
     state.pcbLayers = {};
     const list = $("#pcbLayerList");
     const camBox = $("#pcbCamSummary");
 
-    if (scan.cam_audit) {
+    if (Number.isInteger(scan.cam_audit?.named_net_count) && scan.cam_audit.named_net_count>0 &&
+        ["opens","shorts","missing_pads"].every(k=>scan.cam_audit[k] && typeof scan.cam_audit[k]==="object")) {
       const ca = scan.cam_audit;
-      const gaps = Object.entries(ca.inter_island_spacing || {}).map(([k, v]) => `<tr><td class="mono">${k}</td><td class="mono">${(v.min_spacing_mm || 0).toFixed(4)} mm</td><td>${v.islands ?? "-"}</td></tr>`).join("");
+      const gaps = Object.entries(ca.inter_island_spacing || {}).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="mono">${Number.isFinite(v?.min_spacing_mm)?v.min_spacing_mm.toFixed(4)+" mm":"待核"}</td><td>${esc(v?.islands ?? "-")}</td></tr>`).join("");
       camBox.innerHTML = `
         <div class="badge-row" style="margin-bottom:8px;">
-          <span class="badge blue mono">${ca.named_net_count || 0} 命名网络</span>
+          <span class="badge blue mono">已有记录 · ${ca.named_net_count} 命名网络</span>
           <span class="badge ${Object.keys(ca.opens||{}).length===0?'green':'red'}">开路 ${Object.keys(ca.opens||{}).length}</span>
           <span class="badge ${Object.keys(ca.shorts||{}).length===0?'green':'red'}">短路 ${Object.keys(ca.shorts||{}).length}</span>
         </div>
-        ${gaps ? `<div class="table-wrap"><table><thead><tr><th>层</th><th>最小间距</th><th>铜岛</th></tr></thead><tbody>${gaps}</tbody></table></div>` : ""}
+        ${gaps ? `<div class="table-wrap"><table><thead><tr><th>层</th><th>最小间距</th><th>记录数</th></tr></thead><tbody>${gaps}</tbody></table></div>` : ""}
       `;
     } else {
-      camBox.textContent = "未检测到 cam_audit.json。";
+      camBox.textContent = "未检测到完整的 CAM 记录，开短路待核。";
     }
 
     const layers = (scan.gerber_layers || []).filter(g => LAYER_STYLE[g.role]);
@@ -273,8 +298,10 @@
       const st = LAYER_STYLE[g.role];
       try {
         const res = await api(`/api/gerber?file=${encodeURIComponent(g.path)}`);
+        if(id!==layerId)return;
         state.pcbLayers[g.role] = { ...st, visible: st.on, file: g.name, data: res };
         loaded++;
+        if(id!==layerId)return;
         const el = $(`[data-role="${g.role}"]`, list);
         if (el) {
           el.lastElementChild.textContent = `${res.segments_count}线/${res.flashes_count}焊`;
@@ -285,10 +312,12 @@
           });
         }
       } catch (e) {
+        if(id!==layerId)return;
         const el = $(`[data-role="${g.role}"]`, list);
         if (el) el.lastElementChild.textContent = "失败";
       }
     }
+    if(id!==layerId)return;
     $("#pcbHudTitle").textContent = `${scan.name} · 已加载 ${loaded} 层 RS-274X Gerber`;
     fitPcb();
   }
@@ -431,17 +460,19 @@
   // Zero-dependency 3D Orbit & Explode Stackup Viewer
   function render3dMeta(scan) {
     const s3 = scan.scene_3d || { boxes: [], source: "none", meta: {} };
-    $("#v3dSourcePill").textContent = `3D Scene · ${s3.source} · ${s3.boxes.length} objects`;
+    $("#v3dSourcePill").textContent = `3D 包络 · ${s3.source} · ${s3.boxes.length} objects`;
     const m = s3.meta || {};
     $("#v3dMeta").innerHTML = `
-      <div>数据源：<code class="mono">${s3.source}</code></div>
-      ${m.groups ? `<div style="margin-top:4px;">实体统计：${Object.entries(m.groups).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>` : ""}
-      ${m.boolean_cross_group_tests !== undefined ? `<div style="margin-top:4px;">跨组布尔求交：${m.boolean_cross_group_tests} 组（交叠记录 ${m.intersections_count} 项）</div>` : ""}
+      <div>数据源：<code class="mono">${esc(s3.source)}</code></div>
+      ${(s3.warnings||[]).map(w=>`<div>${esc(w)}</div>`).join("")}
+      ${m.groups ? `<div style="margin-top:4px;">实体统计：${Object.entries(m.groups).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(" · ")}</div>` : ""}
+      ${m.clearance?.method==="AABB" ? `<div>器件包络 ${Number(m.clearance.pairs)} 对 · 重叠 ${m.intersections_count} 对 · 非 STEP 实体验证</div>` : ""}
+      ${m.boolean_cross_group_tests ? `<div style="margin-top:4px;">跨组布尔求交：${Number(m.boolean_cross_group_tests)} 组（交叠记录 ${m.intersections_count} 项）</div>` : ""}
     `;
     const steps = scan.steps || [];
     $("#stepFileList").innerHTML = steps.length
-      ? steps.map(s => `<div style="margin-bottom:5px;" class="mono">• ${s.name} (${(s.size / 1024 / 1024).toFixed(1)} MB)</div>`).join("")
-      : "当前目录未包含 .step 文件（切换至本机 Lab2350 可查看完整整机 STEP）。";
+      ? steps.map(s => `<div style="margin-bottom:5px;" class="mono">• ${esc(s.name)} (${(s.size / 1024 / 1024).toFixed(1)} MB)</div>`).join("")
+      : "当前目录未包含 STEP 文件，三维视图仅展示包络。";
   }
 
   function hexShade(hex, amt) {
@@ -461,26 +492,22 @@
     ctx.fillStyle = "#080b10";
     ctx.fillRect(0, 0, rect.width, rect.height);
 
-    const boxes = state.scan?.scene_3d?.boxes || [
-      { label: "Bottom_IO", group: 0, kind: "pcb", color: "#1f6f50", bounds: [4, 0, 0, 46, 67, 1.6] },
-      { label: "Mid_Core", group: 1, kind: "pcb", color: "#245c8f", bounds: [4, 0, 8.2, 46, 46, 9.8] },
-      { label: "Top_RF_Display", group: 2, kind: "pcb", color: "#3c4b7a", bounds: [4, 0, 17.9, 46, 46, 19.5] },
-    ];
-
-    // Compute scene center
-    let cx = 0, cy = 0, cz = 0, count = 0;
-    let maxSpan = 10;
-    for (const b of boxes) {
-      const [x1, y1, z1, x2, y2, z2] = b.bounds;
-      cx += (x1 + x2) / 2; cy += (y1 + y2) / 2; cz += (z1 + z2) / 2; count++;
-      maxSpan = Math.max(maxSpan, x2 - x1, y2 - y1, z2 - z1);
-    }
-    cx /= Math.max(1, count); cy /= Math.max(1, count); cz /= Math.max(1, count);
+    const boxes = state.scan?.scene_3d?.boxes || [];
+    if(!boxes.length){ctx.fillStyle="#bcd";ctx.fillText("缺少三维包络与板框",30,50);return}
 
     const { yaw, pitch, zoom, explode, wireframe } = state.v3d;
     const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const scale = (Math.min(rect.width, rect.height) * 0.0085 * 52 / Math.max(30, maxSpan)) * zoom;
+    const assembled = boxes.some(b=>b.kind==="component");
+    const lift = b => (b.kind==="component" ? 0.6 : b.group || 0) * explode * 26;
+    const extent = i => [
+      Math.min(...boxes.map(b=>b.bounds[i]+(i===2?lift(b):0))),
+      Math.max(...boxes.map(b=>b.bounds[i+3]+(i===2?lift(b):0)))
+    ];
+    const extents=[0,1,2].map(extent);
+    const [cx,cy,cz]=extents.map(([lo,hi])=>(lo+hi)/2);
+    const span=Math.max(10,...extents.map(([lo,hi])=>hi-lo));
+    const scale=Math.min(rect.width*.59,rect.height*.84)/span*zoom;
 
     const proj = (x, y, z) => {
       const dx = x - cx, dy = y - cy, dz = z - cz;
@@ -488,7 +515,7 @@
       const ry = dx * syaw + dy * cyaw;
       const rz = dz * cp - ry * sp;
       const depth = dz * sp + ry * cp;
-      const persp = 420 / (420 - depth * 1.4);
+      const persp = 5 * span / (5 * span - depth);
       return [rect.width / 2 + rx * scale * persp, rect.height / 2 - rz * scale * persp, depth];
     };
 
@@ -503,7 +530,7 @@
     ];
     for (const b of boxes) {
       const [x1, y1, z1, x2, y2, z2] = b.bounds;
-      const dzExp = (b.group || 0) * explode * 26;
+      const dzExp = lift(b);
       const pts = [
         [x1,y1,z1+dzExp],[x2,y1,z1+dzExp],[x2,y2,z1+dzExp],[x1,y2,z1+dzExp],
         [x1,y1,z2+dzExp],[x2,y1,z2+dzExp],[x2,y2,z2+dzExp],[x1,y2,z2+dzExp],
@@ -511,7 +538,8 @@
       const alpha = b.kind === "envelope" ? 0.32 : 0.9;
       for (const [a, c, d, e, shade] of faceIdx) {
         const zAvg = (pts[a][2] + pts[c][2] + pts[d][2] + pts[e][2]) / 4;
-        facesToDraw.push({ pts: [pts[a], pts[c], pts[d], pts[e]], z: zAvg, color: hexShade(b.color || "#2d6a4f", shade), alpha });
+        facesToDraw.push({ pts: [pts[a], pts[c], pts[d], pts[e]], z: zAvg + (assembled && b.kind==="component" ? Math.sign(sp)*span*3 : 0),
+          color: hexShade((b.kind==="component" ? (/^J/.test(b.label) ? "#ba8b4a" : /^U/.test(b.label) ? "#253143" : "#56889a") : b.color) || "#2d6a4f", shade), alpha });
       }
     }
     facesToDraw.sort((a, b) => a.z - b.z);
@@ -549,7 +577,7 @@
       draw3d();
     });
     $("#wireframeToggle")?.addEventListener("change", (e) => { state.v3d.wireframe = e.target.checked; draw3d(); });
-    $("#v3dResetBtn")?.addEventListener("click", () => { state.v3d.yaw = 0.66; state.v3d.pitch = 0.46; state.v3d.zoom = 1.0; draw3d(); });
+    $("#v3dResetBtn")?.addEventListener("click", () => { state.v3d.yaw = 0.66; state.v3d.pitch = 0.65; state.v3d.zoom = 1.0; draw3d(); });
     $("#v3dSpinBtn")?.addEventListener("click", () => {
       state.v3d.spin = !state.v3d.spin;
       $("#v3dSpinBtn").textContent = state.v3d.spin ? "停止旋转" : "自动旋转";
@@ -561,7 +589,7 @@
       };
       if (state.v3d.spin) loop();
     });
-    $("#stepRefGallery").innerHTML = D.gallery.slice(0, 6).map(g =>
+    $("#stepRefGallery").innerHTML = D.gallery.map(g =>
       `<figure class="g-card" data-lightbox="${g.src}" data-cap="${g.title} — ${g.desc}"><img src="${g.src}" alt="${g.title}" loading="lazy" /><figcaption><strong>${g.title}</strong> · ${g.desc}</figcaption></figure>`
     ).join("");
     bindLightbox($("#stepRefGallery"));
@@ -571,7 +599,7 @@
   function appendMsg(role, text, meta = "") {
     const el = document.createElement("div");
     el.className = `msg ${role}`;
-    el.innerHTML = `${meta ? `<div class="meta">${meta}</div>` : ""}`;
+    el.innerHTML = `${meta ? `<div class="meta">${esc(meta)}</div>` : ""}`;
     const body = document.createElement("div");
     body.textContent = text;
     el.appendChild(body);
@@ -593,7 +621,7 @@
     try {
       const res = await api("/api/ai/chat", {
         method: "POST",
-        body: JSON.stringify({ messages: state.chatHistory, ai: getInlineAiCfg() }),
+        body: JSON.stringify({ use_ai: $("#enableAI").checked, messages: state.chatHistory, project_dir:state.activeProject, ai: getInlineAiCfg() }),
       });
       state.chatHistory.push({ role: "assistant", content: res.text });
       appendMsg("assistant", res.text, `${res.provider} · ${res.model}`);
@@ -609,6 +637,7 @@
       toast("静态预览模式无法执行后台流水线，请运行 ./start.sh");
       return;
     }
+    if(state.currentEs)return toast("已有巡检运行中");
     const wish = (customWish ?? $("#wishInput").value.trim()) || "全工程巡检：格式校验、Gerber 实铜门禁与 3D 装配包络";
     if (state.currentEs) { state.currentEs.close(); state.currentEs = null; }
     const stagesReset = Object.fromEntries(STAGE_NAMES.map(([id]) => [id, { status: "pending", summary: "排队中…" }]));
@@ -622,6 +651,7 @@
         body: JSON.stringify({
           wish,
           project_dir: state.activeProject,
+          use_ai: $("#enableAI").checked,
           create_backup: $("#backupToggle").checked,
           ai: getInlineAiCfg(),
         }),
@@ -629,7 +659,8 @@
       const runId = res.run_id;
       $("#termTitle").textContent = `run ${runId} · SSE streaming`;
       const es = new EventSource(`/api/runs/${runId}/events`);
-      state.currentEs = es;
+      state.currentEs = es;state.auditId=runId;
+      es.onerror=()=>{es.close();state.currentEs=null;$("#termTitle").textContent="巡检连接中断，请刷新运行记录";refreshRuns()};
       const liveStages = { ...stagesReset };
       es.onmessage = (ev) => {
         const msg = JSON.parse(ev.data);
@@ -657,14 +688,14 @@
     if (!state.serverMode) return;
     try {
       const data = await api("/api/runs");
-      const rows = data.runs || [];
+      const rows = (data.runs || []).filter(r=>r.project_dir===state.activeProject);
       $("#runsTableBody").innerHTML = rows.length
-        ? rows.map(r => `<tr><td class="mono">${r.id}</td><td>${(r.project_dir || "").split("/").pop()}</td><td style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.wish}</td><td><span class="badge ${r.status==='done'?'green':r.status==='running'?'blue':'amber'}">${r.status}</span></td><td class="mono">${(r.created_at || "").replace("T", " ").slice(5)}</td></tr>`).join("")
+        ? rows.map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc((r.project_dir || "").split("/").pop())}</td><td style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.wish)}</td><td><span class="badge ${r.status==='done'?'green':r.status==='running'?'blue':'amber'}">${esc(r.status)}</span></td><td class="mono">${esc((r.created_at || "").replace("T", " ").slice(5))}</td></tr>`).join("")
         : `<tr><td colspan="5" style="color:var(--text-muted);">暂无运行记录</td></tr>`;
-    } catch {}
+    } catch { $("#runsTableBody").textContent = "历史读取失败，请刷新重试"; }
   }
 
-  // Knowledge, Charts & Submission
+  // Knowledge, Charts
   function renderKnowledge() {
     const W = 500, H = 190, pl = 38, pr = 20, pt = 18, pb = 28;
     const pts = D.versions.filter(v => ["V3","V4","V4.1","V4.2","V4.3","V4.3.4","V4.3.9"].includes(v.version));
@@ -708,16 +739,13 @@
     $("#copyInstallCmd")?.addEventListener("click", () => copyText("cp -R skills/pcb-copilot-lceda ~/.agents/skills/", "已复制安装命令"));
     showSkill(0);
 
-    const fullSub = D.submissionSections.map(s => `${s.title}：\n${s.body}`).join("\n\n");
-    $("#subCountLabel").textContent = `正文字符数：${fullSub.length} / 2000`;
-    $("#subBody").innerHTML = D.submissionSections.map(s => `<div class="sub-block"><h3>${s.title}</h3><p>${s.body}</p></div>`).join("");
-    $("#copySubBtn")?.addEventListener("click", () => copyText(fullSub, `已复制申报书（${fullSub.length} 字）`));
+
   }
 
   function renderEdaDoctor(doc) {
     if (!doc) return;
     $("#edaDoctorBox").innerHTML = doc.available
-      ? `CLI：<code>${doc.cli_path}</code> · connected=<strong>${doc.connected}</strong> · 活动会话 <strong>${(doc.sessions || []).length}</strong>`
+      ? `CLI：<code>${esc(doc.cli_path)}</code> · connected=<strong>${doc.connected}</strong> · 活动会话 <strong>${(doc.sessions || []).length}</strong>`
       : `${doc.message || "未检测到 lceda-pro CLI"}`;
   }
 
@@ -753,7 +781,20 @@
       if (b) { $("#wishInput").value = b.dataset.wish; }
     });
 
+    $("#clearKey").onclick=async()=>{
+      $("#aiKey").value="";
+      $("#persistKeyToggle").checked=false;
+      const r=await api("/api/config/ai",{method:"POST",body:JSON.stringify({...getInlineAiCfg(),clear_key:true})});
+      updateAiStatusLabel(r.saved_ai);toast("已清除本地保存的密钥");
+    };
+    $("#aiBaseUrl").oninput=()=>{$("#aiKey").value="";$("#persistKeyToggle").checked=false;updateAiStatusLabel()};
+    $("#stopAudit").onclick=async()=>{
+      if(!state.currentEs)return toast("没有正在执行的巡检");
+      await api("/api/runs/"+state.auditId+"/cancel",{method:"POST",body:"{}"});toast("已请求停止巡检");
+    };
     $("#aiProvider")?.addEventListener("change", () => {
+      $("#aiKey").value="";
+      $("#persistKeyToggle").checked=false;
       const p = state.presets[$("#aiProvider").value];
       if (p) { $("#aiBaseUrl").value = p.base_url; $("#aiModel").value = p.model; }
       updateAiStatusLabel();
@@ -788,25 +829,20 @@
     $("#loadProjectBtn")?.addEventListener("click", () => loadProject($("#projectPathInput").value.trim()));
     $("#rescanBtn")?.addEventListener("click", () => state.activeProject && loadProject(state.activeProject));
     $("#edaRefreshBtn")?.addEventListener("click", async () => renderEdaDoctor(await api("/api/eda/doctor")));
-    $("#edaCloseCliBtn")?.addEventListener("click", async () => {
-      const r = await api("/api/eda/close-cli", { method: "POST", body: "{}" });
-      toast(`已清理 ${(r.closed || []).length} 个 CLI 会话`);
-      renderEdaDoctor(await api("/api/eda/doctor"));
-    });
-
     try {
       const health = await api("/api/health");
       state.serverMode = true;
       state.presets = health.presets || {};
       $("#serverModeBadge").className = "badge green";
       $("#serverModeBadge").innerHTML = `<span class="led green"></span>Live · v${health.version}`;
-      renderEdaDoctor(health.eda);
+      $("#edaDoctorBox").textContent=health.eda.message||"请刷新 EDA 状态";
 
       // AI presets
       const sel = $("#aiProvider");
       sel.innerHTML = Object.entries(state.presets).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
       const sv = health.saved_ai || {};
       sel.value = sv.provider || "deepseek";
+      $("#persistKeyToggle").checked = Boolean(sv.has_saved_key);
       $("#aiBaseUrl").value = sv.base_url || state.presets[sel.value]?.base_url || "";
       $("#aiModel").value = sv.model || state.presets[sel.value]?.model || "";
       updateAiStatusLabel(sv);
@@ -819,14 +855,18 @@
       psel.addEventListener("change", () => loadProject(psel.value));
       $("#loadSampleBtn")?.addEventListener("click", () => known[0] && loadProject(known[0].path));
 
-      await loadProject(health.active_project);
+      const previous=sessionStorage.getItem("activeWorkspace");
+      if(!previous||!await loadProject(previous))await loadProject(health.active_project);
       await refreshRuns();
     } catch {
       // Graceful static fallback
       $("#serverModeBadge").className = "badge amber";
       $("#serverModeBadge").innerHTML = `<span class="led amber"></span>静态预览`;
       $("#offlineBanner").style.display = "block";
-      $("#topProjectSub").textContent = "运行 ./start.sh 解锁全功能";
+      $("#topProjectSub").textContent = "后端连接异常，正在重连";
+      const reconnect=setInterval(async()=>{
+        try{await api("/api/health");clearInterval(reconnect);location.reload()}catch{}
+      },4000);
       draw3d();
     }
 
@@ -845,7 +885,7 @@
   };
   const KIND_COLOR = { ai: "#8a6fb5", gen: "#4c956c", verify: "#5b8db8", export: "#e0a458", gate: "#c06c5b" };
   const KIND_NAME = { ai: "AI", gen: "生成", verify: "校验", export: "导出", gate: "门禁" };
-  const HW_STATUS = { pending: "待运行", running: "执行中", done: "完成", failed: "失败", skipped: "跳过", warn: "告警" };
+  const HW_STATUS = { cancelled:"已取消",interrupted:"已中断",pending: "待运行", running: "执行中", done: "完成", failed: "失败", skipped: "跳过", warn: "告警" };
   // 统一线性图标语言：24×24 视框 / 1.7 描边 / currentColor（icons.md：图标共享同一视觉语言）
   const HW_ICONS = {
     sensor_hub: '<path d="M3 15l4-6 3 7 4-9 3 8 4-4"/><path d="M3 20h18"/>',
@@ -893,8 +933,8 @@
     const pb = $("#devPreviewBody"), rb = $("#devRunBody");
     if (pb) pb.innerHTML = `
       <div class="cap-grid">
-        <div class="cap"><div class="cap-ic">${hwIcon("mcu_core", 18)}</div><div><b>原理图真格式</b><span>DEVICE / SYMBOL / SCH_PAGE，过 lceda-pro 校验</span></div></div>
-        <div class="cap"><div class="cap-ic">${hwIcon("daq", 18)}</div><div><b>PCB 与 Gerber</b><span>网格布局 + 双层 A* 布线，RS-274X 四层光绘</span></div></div>
+        <div class="cap"><div class="cap-ic">${hwIcon("mcu_core", 18)}</div><div><b>可编辑原理图</b><span>DEVICE / SYMBOL / SCH_PAGE，可用 CLI 校验</span></div></div>
+        <div class="cap"><div class="cap-ic">${hwIcon("daq", 18)}</div><div><b>PCB 与 Gerber</b><span>网格布局 + 双面 A* 布线，RS-274X 光绘</span></div></div>
         <div class="cap"><div class="cap-ic">${hwIcon("custom", 18)}</div><div><b>BOM / CPL / 3D</b><span>物料与成本、贴片坐标、装配包络</span></div></div>
         <div class="cap"><div class="cap-ic">${hwIcon("power_board", 18)}</div><div><b>ERC / CAM 门禁</b><span>开路、短路、间距均为真实几何复核</span></div></div>
       </div>`;
@@ -938,7 +978,7 @@
       const val = HW.params[p.key] !== undefined ? HW.params[p.key] : p.default;
       if (p.type === "select") {
         return `<div class="param-field"><label>${esc(p.label)}${p.unit ? "（" + esc(p.unit) + "）" : ""}</label>
-          <select data-pk="${p.key}">${p.options.map(o => `<option ${String(o) === String(val) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+          <select data-pk="${p.key}">${p.options.map(o => `<option value="${esc(o)}" ${String(o) === String(val) ? "selected" : ""}>${esc(p.key==="mode"?({auto:"自动匹配",concept:"概念设计", "pin-review":"仅脚号评审"}[o]):o)}</option>`).join("")}</select></div>`;
       }
       if (p.type === "multi") {
         const on = Array.isArray(val) ? val : [];
@@ -954,7 +994,7 @@
           <input data-pk="${p.key}" type="text" value="${esc(val)}" placeholder="${esc(p.help || "")}"></div>`;
       }
       return `<div class="param-field"><label>${esc(p.label)}${p.unit ? "（" + esc(p.unit) + "）" : ""}</label>
-        <input data-pk="${p.key}" type="number" value="${esc(val)}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""}></div>`;
+        <input data-pk="${p.key}" type="number" step="any" value="${esc(val)}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""}></div>`;
     }).join("");
     box.querySelectorAll("input[data-pk],select[data-pk]").forEach(el => el.addEventListener("change", () => {
       const spec = HW.cat.params.find(p => p.key === el.dataset.pk);
@@ -978,12 +1018,14 @@
 
   function hwCollect() {
     if (!HW.cat) { toast("请先选择硬件品类"); return null; }
+    if($$("#paramForm input").some(el=>!el.reportValidity()))return null;
     HW.wish = $("#devWish").value.trim();
     return { category_id: HW.cat.id, params: HW.params, wish: HW.wish };
   }
 
   // ---------- 方案预览 ----------
   async function hwPreview() {
+    $("#devPreviewPanel").hidden=false;$("#livePanel").hidden=true;
     const payload = hwCollect();
     if (!payload) return;
     $("#devPreviewBody").innerHTML = '<div class="hint">正在推导方案…</div>';
@@ -998,7 +1040,7 @@
           <div class="stat-pill"><b>${p.board.layers}</b> 层</div>
           <div class="stat-pill"><b>${p.parts_count}</b> 器件</div>
           <div class="stat-pill"><b>${p.nets_count}</b> 网络</div>
-          <div class="stat-pill"><b>¥${est.toFixed(0)}</b> 器件估算</div>
+          <div class="stat-pill"><b>¥${est.toFixed(2)}</b> 器件估算</div>
           <div class="stat-pill"><b>${data.workflow.node_count}</b> 工作流节点</div>
         </div>
         <div class="block-chips">${p.blocks.map(b => `<span class="block-chip" style="background:${b.color}">${esc(b.name)}</span>`).join("")}</div>
@@ -1014,27 +1056,65 @@
   }
 
   // ---------- 运行与进度 ----------
-  async function hwRun() {
-    const payload = hwCollect();
+  function updateStatus(){
+    const run=HW.run,busy=run?.status==="running"||HW.starting;
+    $("#devRunBtn").disabled=$("#flowRunBtn").disabled=!!busy;
+    $("#stopGen").disabled=!busy;
+    $("#retry").disabled=!run||!!busy;
+    $("#savedRuns").disabled=!!busy;
+    const names={done:"生成完成 · HOLD",failed:"失败",interrupted:"服务中断",cancelled:"已取消",running:"执行中",done_with_failures:"部分失败"};
+    $("#runState").textContent=HW.starting?"正在建立任务…":run?(names[run.status]||run.status)+" · "+(run.progress?.percent||0)+"% · "+run.id+" "+(run.error||""):"本地规则 · 等待输入";
+  }
+  async function historyList(restore=false){
+    const list=await api("/api/hw/runs");
+    const menu=$("#savedRuns");
+    menu.replaceChildren(new Option("历史生成任务",""),...list.runs.map(r=>new Option(r.created_at.slice(5).replace("T"," ")+"  "+(r.params?.name||r.category_id)+" · "+r.id,r.id)));
+    const previous=sessionStorage.getItem("lastHardwareRun");
+    if(restore && !HW.runId && list.runs.some(r=>r.id===previous))await restoreRun(previous);
+    menu.value=HW.runId||"";
+  }
+  async function restoreRun(id){
+    if(!id)return;
+    const {run}=await api("/api/hw/runs/"+id);
+    if(HW.starting && HW.runId!==id)return;
+    HW.run=run;HW.runId=id;sessionStorage.setItem("lastHardwareRun",id);
+    if(run.workflow.nodes){HW.wf=run.workflow;$("#flowTemplateSel").value=run.category_id;dagPaint()}
+    hwRenderRun();updateStatus();
+    if(run.status==="running")hwOpenEvents(id);
+  }
+  function expertConfig(){
+    const use_ai=$("#useExperts").checked;
+    const routes=Object.fromEntries($$(".rr-sel").map(sel=>[sel.dataset.role,sel.value]));
+    return use_ai?{use_ai,routes,ai:getInlineAiCfg()}:{};
+  }
+  async function hwRun(arg) {
+    if(HW.starting||HW.run?.status==="running")return;
+    const payload = arg?.category_id?arg:hwCollect();
     if (!payload) return;
     try {
+      window.scrollTo(0,0);HW.starting=true;updateStatus();
+      $("#livePanel").hidden=true;
+      Object.assign(payload,expertConfig());
       const data = await api("/api/hw/runs", { method: "POST", body: JSON.stringify(payload) });
-      HW.runId = data.run_id; HW.run = data.run;
+      sessionStorage.setItem("lastHardwareRun",data.run_id); HW.runId = data.run_id; HW.run = data.run;
+      HW.wf=HW.run.workflow;$("#flowTemplateSel").value=HW.run.category_id;dagPaint();
       hwLog(`▶ 启动一键开发 run=${data.run_id}（${HW.run.workflow.name}）`);
       hwRenderRun();
       hwOpenEvents(data.run_id);
     } catch (e) {
       toast("启动失败：" + e.message);
-    }
+    }finally{HW.starting=false;updateStatus()}
   }
 
   function hwOpenEvents(runId) {
     if (HW.es) { HW.es.close(); HW.es = null; }
     const es = new EventSource(`/api/hw/runs/${runId}/events`);
     HW.es = es;
-    es.onmessage = (msg) => {
+    es.onmessage = async (msg) => {
       let ev; try { ev = JSON.parse(msg.data); } catch { return; }
       const d = ev.data || {};
+      if(runId!==HW.runId)return;
+      if(ev.type==="drawing"){Studio.live(d);return}
       if (ev.type === "node") {
         if (HW.run && HW.run.nodes[d.id]) {
           Object.assign(HW.run.nodes[d.id], { status: d.status, summary: d.summary, duration: d.duration, metrics: d.metrics || HW.run.nodes[d.id].metrics });
@@ -1044,17 +1124,25 @@
         hwRenderRun();
         if (HW.selNode === d.id) hwRenderNodeDetail();
       } else if (ev.type === "progress") {
-        const bar = $("#runProgressBar"); if (bar) bar.style.width = d.percent + "%";
+        HW.run.progress=d;hwRenderRun();updateStatus();
       } else if (ev.type === "plan") {
         hwLog(`◈ 规划模式：${d.mode || "-"}`);
       } else if (ev.type === "done") {
-        hwLog(`✔ 运行结束：${d.status}${d.failed && d.failed.length ? "（失败节点 " + d.failed.join(",") + "）" : ""}`);
-        if (d.result) HW.run = { ...(HW.run || {}), nodes: (HW.run || {}).nodes || {}, result: d.result, status: d.status, progress: { percent: 100 } };
-        hwRenderRun();
-        es.close(); HW.es = null;
+        hwLog(`运行结束：${d.status}${d.failed && d.failed.length ? "（失败节点 " + d.failed.join(",") + "）" : ""}`);
+        es.close(); HW.es=null;
+        HW.run.status=d.status;updateStatus();
+        await restoreRun(runId);await historyList();
       }
     };
-    es.onerror = () => { };
+    es.onerror=()=>{
+      es.close();if(HW.runId!==runId)return;
+      $("#runState").textContent="连接中断 · 正在恢复";
+      const recover=async()=>{
+        if(HW.runId!==runId)return;
+        try{await restoreRun(runId)}catch{setTimeout(recover,2000)}
+      };
+      setTimeout(recover,1200);
+    };
   }
 
   function hwRenderRun() {
@@ -1072,7 +1160,7 @@
           <div class="hint" style="font-size:0.72rem">run=${esc(run.id || HW.runId || "")} · ${done}/${nodes.length} 节点</div></div>
         ${verdict ? `<span class="verdict-chip ${verdict.startsWith("PASS") ? "verdict-pass" : "verdict-hold"}">${esc(verdict)}</span>` : ""}
       </div>
-      <div class="run-progress"><i id="runProgressBar" style="width:${pct}%"></i></div>
+      <div class="run-progress"><i id="generationProgressBar" style="width:${pct}%"></i></div>
       <div class="mini-node-list">
         ${nodes.map(n => `<div class="mini-node"><span class="st st-${n.status}"></span>
           <span class="st-text st-${n.status}">${esc(HW_STATUS[n.status] || n.status)}</span>
@@ -1085,13 +1173,16 @@
     });
     const openBtn = $("#openProjectBtn");
     if (openBtn && res && res.project_dir) openBtn.addEventListener("click", () => {
-      loadProject(res.project_dir).then(() => switchView("schematic"));
+      loadProject(res.project_dir).then(scan=>{if(scan)switchView("schematic")});
     });
   }
 
   function hwRunResultHtml(res) {
     const arts = res.artifacts || [];
     return `
+      <strong>${res.summary?.mode==="pin-review"?"脚号评审 · 部分参考焊盘":"概念模式 · 逻辑引脚"} · HOLD 禁购禁产</strong>
+      <p class="hint">${esc((res.summary?.limitations||[]).join(" "))}</p>
+      <p class="hint">${esc((res.summary?.native_format||[]).map(c=>c.file+" 格式"+(c.passed?"通过":"待核")).join(" · "))}</p>
       <h4 style="margin:12px 0 4px;font-size:0.82rem;">真实产物（${arts.filter(a => a.exists).length}/${arts.length}）</h4>
       <div class="artifact-list">
         ${arts.map(a => `<a class="artifact ${a.exists ? "" : "missing"}" href="/api/asset?file=${encodeURIComponent((res.project_dir || "") + "/" + a.path)}" target="_blank">${esc(a.name)}</a>`).join("")}
@@ -1289,16 +1380,7 @@
 
   async function hwFlowRun() {
     const cat = HW.template ? HW.template.category_id : "sensor_hub";
-    const payload = { category_id: cat, params: HW.params && HW.params.name ? HW.params : {}, wish: $("#devWish") ? $("#devWish").value.trim() : "" };
-    try {
-      const data = await api("/api/hw/runs", { method: "POST", body: JSON.stringify(payload) });
-      HW.runId = data.run_id; HW.run = data.run;
-      HW.wf = data.run.workflow ? { ...(HW.wf || {}), edges: data.run.workflow.edges } : HW.wf;
-      dagRender();
-      hwLog(`▶ 运行工作流 run=${data.run_id}`);
-      hwOpenEvents(data.run_id);
-      $("#flowLog").querySelector(".hint")?.remove();
-    } catch (e) { toast("运行失败：" + e.message); }
+    return hwRun({category_id:cat,params:HW.cat?.id===cat?HW.params:{},wish:$("#devWish").value.trim()});
   }
 
   async function hwFlowCancel() {
@@ -1314,16 +1396,29 @@
       HW.cat = HW.categories[0];
       hwRenderCategories();
       hwRenderParamForm();
-      try { hwRenderSideEmpty(); hwRenderRouter(); } catch (e) { console.warn("[init]", e); }
+      try { hwRenderSideEmpty(); hwRenderRouter(); await historyList(true); } catch (e) { console.warn("[init]", e); }
     }).catch(() => { });
     hwLoadTemplates();
+    $("#savedRuns").onchange=e=>restoreRun(e.target.value);
+    $("#retry").onclick=()=>hwRun({category_id:HW.run.category_id,params:HW.run.params||{},wish:HW.run.wish,disabled_nodes:HW.run.disabled_nodes||[]});
+    $("#stopGen").onclick=hwFlowCancel;
+    $("#interpret").onclick=async()=>{
+      const wish=$("#devWish").value.trim();
+      if(!wish)return toast("请先输入需求");
+      const r=await api("/api/interpret",{method:"POST",body:JSON.stringify({wish})});
+      if(r.category_id && HW.cat.id!==r.category_id){HW.cat=HW.categories.find(c=>c.id===r.category_id);HW.params={}}
+      Object.assign(HW.params,r.params);
+      hwRenderCategories();hwRenderParamForm();hwSelectTemplate(HW.cat.id);$("#flowTemplateSel").value=HW.cat.id;
+      $("#interpreted").textContent=HW.cat.name+" · "+Object.values(r.params).join(" / ")+"。"+r.notice;
+      await hwPreview();
+    };
     $("#devPreviewBtn")?.addEventListener("click", hwPreview);
     $("#devRunBtn")?.addEventListener("click", hwRun);
     $("#flowRunBtn")?.addEventListener("click", hwFlowRun);
     $("#flowCancelBtn")?.addEventListener("click", hwFlowCancel);
     $("#devWishChips")?.addEventListener("click", e => {
       const b = e.target.closest(".chip"); if (!b) return;
-      $("#devWish").value = b.dataset.wish;
+      $("#devWish").value = b.dataset.wish; $("#interpret").click();
     });
     $("#dagZoomIn")?.addEventListener("click", () => { HW.dag.scale = Math.min(2, HW.dag.scale * 1.15); dagApply(); });
     $("#dagZoomOut")?.addEventListener("click", () => { HW.dag.scale = Math.max(0.3, HW.dag.scale / 1.15); dagApply(); });
@@ -1377,10 +1472,12 @@
     box.innerHTML = ROUTER_ROLES.map(role => {
       const used = Object.entries(ROUTES).filter(([rid, key]) => rid !== role.id && opts.some(o => o.key === key && role.m.includes(o.m))).map(([rid]) => (ROUTER_ROLES.find(x => x.id === rid) || {}).name).filter(Boolean);
       const def = opts.find(o => role.m.includes(o.m)) || opts[0];
-      const cur = ROUTES[role.id] || def.key;
+      const cur = ROUTES[role.id] || "";
       return `<div class="router-row"><div class="rr-ic">${hwIcon("custom", 17)}</div>
         <div class="rr-txt"><b>${esc(role.name)}</b><span>${esc(role.desc)}</span></div>
         <select class="rr-sel" data-role="${role.id}" aria-label="${esc(role.name)} 使用的模型">
+          <option value="">本地规则</option>
+          <option value="current" ${cur==="current"?"selected":""}>当前 API 与自定义模型</option>
           ${opts.map(o => `<option value="${esc(o.key)}" ${o.key === cur ? "selected" : ""}>${esc(o.label)}${used.length && o.key === cur ? "（" + esc(used.join("/")) + " 同款）" : ""}</option>`).join("")}
         </select></div>`;
     }).join("");

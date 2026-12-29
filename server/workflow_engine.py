@@ -16,7 +16,7 @@ import uuid
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from typing import Any
 
-from . import ai_client
+from . import ai_client, studio
 from .hw_generator import ProjectBuilder
 from .workflow_defs import build_workflow
 
@@ -35,7 +35,10 @@ class HardwareDevRun:
         self.wish = wish
         self.ai_cfg = ai_cfg or {}
         self.disabled = set(disabled_nodes or [])
-        self.out_root = out_root
+        self.out_root = pathlib.Path(out_root or RUNS_DIR.parent/"projects") / self.id
+        self.routes = self.ai_cfg.pop("experts",{})
+        self.error = ""
+        self._disk = threading.Lock()
         self.workflow = build_workflow(category_id, self.params, wish)
         self.created_at = dt.datetime.now().isoformat(timespec="seconds")
         self.status = "running"
@@ -59,6 +62,8 @@ class HardwareDevRun:
     # ---------- 事件流 ----------
     def emit(self, event_type: str, data: dict[str, Any]) -> None:
         ev = {"type": event_type, "ts": dt.datetime.now().strftime("%H:%M:%S"), "data": data}
+        if event_type in ("node","started","done"):
+            self.persist()
         with self._lock:
             self.events.append(ev)
             for q in list(self._listeners):
@@ -66,6 +71,13 @@ class HardwareDevRun:
                     q.put_nowait(ev)
                 except queue.Full:
                     pass
+
+    def persist(self):
+        with self._disk:
+            RUNS_DIR.mkdir(parents=True,exist_ok=True)
+            temp = RUNS_DIR/(self.id+".tmp")
+            temp.write_text(json.dumps(self.snapshot(),ensure_ascii=False))
+            temp.replace(RUNS_DIR/(self.id+".json"))
 
     def subscribe(self) -> queue.Queue[dict[str, Any]]:
         q: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=400)
@@ -91,16 +103,16 @@ class HardwareDevRun:
         return {
             "id": self.id,
             "category_id": self.category_id,
+            "params":self.params,"disabled_nodes":sorted(self.disabled),"error":self.error,
             "wish": self.wish,
             "created_at": self.created_at,
             "status": self.status,
-            "workflow": {"id": self.workflow["id"], "name": self.workflow["name"],
-                         "edges": self.workflow["edges"], "critical_path": self.workflow["critical_path"]},
+            "workflow": self.workflow,
             "nodes": self.nodes,
             "progress": {"done": done, "total": len(self.nodes),
                          "percent": int(100 * done / max(1, len(self.nodes)))},
             "plan": self.plan,
-            "result": self.builder.result() if self.builder else None,
+            "result": self.builder.result() if self.builder and self.status=="done" else None,
         }
 
     # ---------- 调度 ----------
@@ -109,14 +121,14 @@ class HardwareDevRun:
             self._execute()
         except Exception as exc:
             self.status = "failed"
-            self.emit("done", {"status": "failed", "error": str(exc)})
+            self.error = "请检查项目目录权限及存储空间" if isinstance(exc,OSError) else type(exc).__name__
+            for node in self.nodes.values():
+                if node["status"] in ("pending","running"):
+                    node.update(status="failed",summary="运行中断")
+            self.emit("done",{"status":self.status,"error":self.error})
         finally:
-            try:
-                RUNS_DIR.mkdir(parents=True, exist_ok=True)
-                (RUNS_DIR / f"{self.id}.json").write_text(
-                    json.dumps(self.snapshot(), ensure_ascii=False, indent=2), encoding="utf-8")
-            except Exception:
-                pass
+            self.ai_cfg.clear()
+            self.routes.clear()
 
     def _execute(self) -> None:
         self.builder = ProjectBuilder(self.category_id, self.params, self.wish, self.out_root)
@@ -134,13 +146,18 @@ class HardwareDevRun:
                 if self._cancelled:
                     for fut in running:
                         fut.cancel()
+                    wait(list(running))
+                    for n in self.nodes.values():
+                        if n["status"] in ("running","pending"):
+                            n.update(status="cancelled",summary="已取消")
                     self.status = "cancelled"
                     self.emit("done", {"status": "cancelled"})
                     return
                 for nid in sorted(pending):
                     if all(d in settled for d in deps[nid]):
                         if any(d in failed for d in deps[nid]):
-                            self._set(nid, "skipped", "上游节点失败，自动跳过", f"! skipped: upstream failed")
+                            self._set(nid, "skipped", "上游节点失败，自动跳过", "! skipped: upstream failed")
+                            failed.add(nid)
                             pending.discard(nid)
                             settled.add(nid)
                             continue
@@ -148,6 +165,8 @@ class HardwareDevRun:
                         running[pool.submit(self._run_node, nid)] = nid
                         pending.discard(nid)
                 if not running:
+                    if pending and any(all(d in settled for d in deps[n]) for n in pending):
+                        continue
                     if pending:
                         for nid in sorted(pending):
                             self._set(nid, "failed", "依赖成环或缺失，无法调度", "✗ dependency deadlock")
@@ -155,23 +174,25 @@ class HardwareDevRun:
                             settled.add(nid)
                         pending.clear()
                     break
-                done_futs, _ = wait(list(running), return_when=FIRST_COMPLETED)
+                done_futs, _ = wait(list(running), timeout=.2,return_when=FIRST_COMPLETED)
+                if self._cancelled or not done_futs:
+                    continue
                 for fut in done_futs:
                     nid = running.pop(fut)
                     try:
                         ok = fut.result()
                     except Exception as exc:
                         ok = False
-                        self._set(nid, "failed", f"节点异常：{exc}", f"✗ {exc}")
+                        self._set(nid, "failed", f"节点异常：{type(exc).__name__}", f"✗ {type(exc).__name__}")
                     if ok:
                         settled.add(nid)
                     else:
                         failed.add(nid)
                         settled.add(nid)
-                self.emit("progress", {"done": len(settled), "total": len(self.nodes)})
+                self.emit("progress", self.snapshot()["progress"])
 
         self.status = "done" if not failed else "done_with_failures"
-        result = self.builder.result() if self.builder else {}
+        result = self.builder.result() if self.builder and not failed else None
         self.emit("done", {"status": self.status, "failed": sorted(failed), "result": result})
 
     # ---------- 节点执行 ----------
@@ -180,18 +201,30 @@ class HardwareDevRun:
         start = dt.datetime.now()
         try:
             handler = node["handler"]
-            if handler == "requirements":
+            if not nid.startswith("N"):
+                payload={"summary":"专项待人工复核 · "+node["title"],"metrics":{"verified":False}}
+            elif handler == "requirements":
                 payload = self._node_requirements()
             elif handler == "architecture":
                 payload = self._node_architecture(nid)
             elif handler == "gate":
+                experts={n["id"]:n["metrics"]["expert"] for n in self.nodes.values() if n["metrics"].get("expert")}
+                if experts:
+                    self.builder._write_json("report/expert-review.json",experts)
                 payload = self.builder.stage_gate()
             elif hasattr(self.builder, f"stage_{handler}"):
                 payload = getattr(self.builder, f"stage_{handler}")()
             else:
-                payload = {"summary": f"处理器 {handler} 未注册", "metrics": {}}
+                raise ValueError("未知处理器 "+handler)
+            if nid in ("N4","N8"):
+                rel = "sch/Schematic1/P1.esch2" if nid=="N4" else "pcb/PCB1.epcb2"
+                self.emit("drawing",studio.drawing(self.builder.out_dir/rel))
+            role = {"N2":"architect","N4":"schematic","N6":"layout","N7":"router","N8":"bom","N9":"cam"}.get(nid)
+            if role and role in self.routes and not self._cancelled:
+                self.review(role,payload)
         except Exception as exc:
-            self._set(nid, "failed", f"失败：{exc}", f"✗ {exc}")
+            reason=str(exc) if isinstance(exc,ValueError) and str(exc).startswith("导出不一致") else type(exc).__name__
+            self._set(nid, "failed", f"失败：{reason}", f"✗ {reason}")
             node["started_at"] = start.isoformat(timespec="seconds")
             node["ended_at"] = dt.datetime.now().isoformat(timespec="seconds")
             return False
@@ -205,34 +238,37 @@ class HardwareDevRun:
         self._set(nid, "done", payload.get("summary", "完成"), f"✓ {payload.get('summary', '完成')}")
         return True
 
-    def _node_requirements(self) -> dict[str, Any]:
-        """N1 需求解析：配置了 AI Key 就真调用大模型做规划，否则用确定性规则规划。"""
-        base = self.builder.stage_requirements()
-        rc = ai_client.resolve_config(self.ai_cfg)
-        logs = []
-        plan: dict[str, Any]
-        if rc["has_key"] or rc["protocol"] == "ollama":
-            try:
-                sys_prompt = ("你是资深硬件架构师。请针对下述硬件需求输出简洁 JSON，字段："
-                              "locked_constraints, key_metrics, risks, verification_gates。")
-                res = ai_client.chat_completion(
-                    [{"role": "user", "content": f"硬件品类：{self.category_id}\n需求：{self.wish or '（按品类默认）'}\n参数：{json.dumps(self.params, ensure_ascii=False)}"}],
-                    sys_prompt, self.ai_cfg, timeout=40,
-                )
-                plan = {"mode": f"ai:{res['provider']}/{res['model']}", "text": res["text"], "wish": self.wish}
-                logs.append(f"✓ AI 规划完成（{res['provider']}/{res['model']}）")
-            except Exception as exc:
-                plan = ai_client.heuristic_wish_plan(self.wish, {"name": self.builder.slug})
-                plan["mode"] = "offline-rule"
-                logs.append(f"! AI 调用失败，降级规则规划：{exc}")
-        else:
-            plan = ai_client.heuristic_wish_plan(self.wish, {"name": self.builder.slug})
-            plan["mode"] = "offline-rule"
-            logs.append("• 未配置外部 AI Key，使用确定性规则规划（可在设置页接入 DeepSeek/OpenAI/Claude/Gemini/Ollama）")
-        self.plan = plan
-        self.emit("plan", plan)
-        base["logs"] = logs
-        base["metrics"] = {**base.get("metrics", {}), "planner": plan.get("mode", "")}
+    def review(self,role,payload):
+        cfg = self.routes[role]
+        rc = ai_client.resolve_config(cfg)
+        label = rc["provider"]+"/"+rc["model"]
+        metrics = payload.setdefault("metrics",{})
+        try:
+            context = {"wish":self.wish,"category":self.category_id,"params":self.params,
+                       "metrics":metrics,"summary":payload["summary"]}
+            if role in ("schematic","architect","bom"):
+                context["parts"] = [[p["ref"],p["value"],p["footprint"],p["price"]] for p in self.builder.design["parts"]]
+            if role in ("router","cam"):
+                context["audit"] = self.builder.audit
+            answer = ai_client.chat_completion([{"role":"user","content":json.dumps(context,ensure_ascii=False)}],
+                    "仅作工程审阅。角色 "+role+"，指出风险和缺失的验证，禁止宣称放行。",cfg,timeout=20)
+            advice = str(answer["text"])[:1500]
+            for config in self.routes.values():
+                secret=ai_client.resolve_config(config)["api_key"]
+                if secret:
+                    advice=advice.replace(secret,"[已隐藏]")
+            if not advice.strip():
+                raise ValueError("empty")
+            metrics["expert"] = dict(role=role,model=label,status="done",advice=advice)
+            payload["summary"] += " · "+label+" 已审阅"
+        except Exception:
+            metrics["expert"] = dict(role=role,model=label,status="failed")
+            payload["summary"] += " · "+label+" 未响应，保留本地计算"
+
+    def _node_requirements(self):
+        base=self.builder.stage_requirements()
+        self.plan={"mode":"规则生成 + 专家审阅" if self.routes else "本地规则","roles":sorted(self.routes)}
+        self.emit("plan",self.plan)
         return base
 
     def _node_architecture(self, nid: str) -> dict[str, Any]:
@@ -246,17 +282,6 @@ class HardwareDevRun:
                                   f"电源域器件 {len(power)} 只，去耦按 IC:100nF 配置")
             payload["metrics"] = {**payload.get("metrics", {}), "power_parts": len(power)}
         if nid == "N2":
-            rc = ai_client.resolve_config(self.ai_cfg)
-            if rc["has_key"] or rc["protocol"] == "ollama":
-                try:
-                    res = ai_client.chat_completion(
-                        [{"role": "user", "content": f"请为该硬件方案给出 5 条器件选型与风险提示：{json.dumps(self.builder.design['category'], ensure_ascii=False)}"}],
-                        "你是硬件选型专家，简短分条回答。", self.ai_cfg, timeout=35,
-                    )
-                    payload.setdefault("logs", []).append(f"AI 选型建议：{res['text'][:400]}")
-                    payload["metrics"]["ai_advice"] = res["text"][:800]
-                except Exception as exc:
-                    payload.setdefault("logs", []).append(f"! AI 选型建议获取失败：{exc}")
             parts = self.builder.design["parts"]
             payload["metrics"]["candidates"] = [
                 {"ref": p["ref"], "value": p["value"], "lcsc": p["lcsc"], "confidence": p["confidence"]}
